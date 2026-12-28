@@ -6,8 +6,10 @@
 四机制（health/guard.py，long_task_watch 每轮调用）：
 1. 验收认远端：merge 类 done 须带 PR 号/commit 且 GitHub 核实已合并进 main，
    无证据标 suspect_done 存疑，不算完成（运维/ping 类不报）。
-2. 心跳超 5 分钟自动改派：running 心跳 >5min 或 pending >5min 未认领，
-   自动改派空闲可派位、原单标 failed、指令含先核远端防重复；
+2. 盯守口径（2026-12-28 定）：执行超时约 25 分钟；心跳活且远端有产出
+   （PR/分支含任务编号）等跑完不改派；心跳停 >5min、超时无远端产出、
+   或 pending >5min 未认领，自动改派空闲可派位、原单标 failed、
+   指令含先核远端防重复；远端核查不可用不凭无产出改派，readonly 豁免产出要求；
    同轮 >=3 位心跳同停判基础设施故障只报警；pending >6h 陈旧单只报警；
    同一单只改派一次（guard_state 去重），每轮上限 5 单，选位分散。
 3. 停用/只读拦截：注册表 dispatchable=false（停用/证书坏）禁派，
