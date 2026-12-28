@@ -20,3 +20,11 @@
 
 ## 现存空缺（2026-12-29）
 副参议空缺（参议升正后无副职，L3 单席）；审查官 claude-code-host-a 中转停用禁派中，监察轮值已改参议→首席→副总。两者补位等 Theo 定（恢复中转/新评审席）。
+
+## 最小骨架（2026-12-29 确认）
+只维持最小运行骨架，视情况扩展；异构评审只剩参议一家、L3 单席为已知风险，确认接受。
+- **核心四席（skeleton_tier=core）**：参议 gemini-host-a（L3 评审裁决，只读）、首席 agy2-host-a（L1/L2 主力施工）、副首席 agy3-host-a（L1/L2 并行施工）、外援 wb-host-a（L0 批量+补位）。
+- **保留不占骨架**：应急三位 gemini2/3/4-host-b 批量保留（reserve-batch）；Grok 双位 grok-build-host-a/grok-build2-host-a 观察（observe，不派关键单）；攻坚 agy-host-b 证书治本后启用（pending-fix）。
+- **下线保留（offline-retained）**：Codex 三席、中转四位、审查官；标记下线禁派，恢复探活后一键复位。
+- **空缺不补（vacant_no_fill）**：副参议、审查官；key_posts 标 vacant_no_fill，空缺检查不报警、不提议补位。
+- **扩展规则**：通道恢复或活量上来再按本机制提议扩展，补位/晋升/定名须审核；注册表顶层 `skeleton` 与每席 `skeleton_tier` 为机器可读标记，大盘同步 skeleton_tier。
