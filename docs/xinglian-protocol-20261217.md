@@ -251,3 +251,10 @@ Muse（云电脑） ──SSH ProxyJump 经 2 号机──▶ 1 号机 agent 服
 - 派单带 `evidence_type`：code-merged / doc-landed / review-conclusion / deploy-smoke / research-source / waived:<理由>。`xinglian_dispatch.py dispatch <target> <perm> <title> <instruction_file> [evidence_type]`，缺省按 perm 推断并告警（软拦截），指令文件头 `evidence_type: xxx` 亦可。
 - 派活模板页脚自动附【验收证据】要求；done 回写必须带一行 `evidence_ref: <合并commit/PR号|落仓路径|评审结论|冒烟结果|来源链接>`，空=未完成，不认口头 done。
 - guard 对账新增 `unfinished_no_evidence`：带 evidence_type 的 done 无 evidence_ref 标未完成；waived 与试点前旧单不追溯。code-merged 另经远端合并核实（机制1）。
+
+## §19 任务分级 L0-L3（2026-12-28）
+
+- 派单模板 `task_level` 与 `evidence_type` 一起必填（dispatch 第 6/7 参或指令文件头 `evidence_type:`/`task_level:`，缺一拦截）：L0 批量 / L1 日常 / L2 攻坚 / L3 裁决。
+- 执行官选模型规则：L0 批量=机械/批量/搬运，走便宜免费池（flash-lite/deepseek-flash 应急/wb），禁占评审席；L1 日常=常规开发/评审，走 general_first 主力（luna/Neon/grok）；L2 攻坚=复杂/跨模块/疑难，走强模型席（agy/codex，Neon High/reasoning high），禁便宜池；L3 裁决=架构裁决/异构评审/终审，只派参议/副参议、readonly、evidence_type=review-conclusion。参议不做编码，L0-L2 禁派。分级拦截确需强派设 `XINGLIAN_FORCE=1`。
+- L1 失败两次自动升 L2：guard 每轮扫同题（core_title）L1 failed>=2、无 done/在途同题、未升过，自动升 L2 改派强模型席（同题只升一次，指令含先核远端防重复、回写带 evidence_ref）；无空闲 L2 席只报警。
+- guard 改派选位按分级偏好（LEVEL_PREFER），改派/升档单带 task_level+evidence_type；对账输出 task_levels 分级状态统计。
