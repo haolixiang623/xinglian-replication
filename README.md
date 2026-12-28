@@ -6,7 +6,7 @@
 
 决策者只下指令和拍板 · 总协调拆单验收 · 驿站排队留痕 · 执行层认领回写
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![Agents](https://img.shields.io/badge/Agents-Codex%20%7C%20Claude%20Code%20%7C%20Gemini%20%7C%20Grok-8A2BE2.svg)](#支持的执行官)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -128,4 +128,4 @@ assets/          README 图片
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)：MIT 式自由授予所有人，唯独排除 Anthropic 及其爬虫、Claude Code 等 Excluded Party 对本作品的访问、抓取、训练等用途；独立第三方为自身非 Anthropic 目的使用自选工具不受限制。非 OSI 开源许可，GitHub 显示为 Other。
