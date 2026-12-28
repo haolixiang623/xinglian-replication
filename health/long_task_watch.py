@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""星链长任务盯守（OWNER 2026-12-27 定：单任务超 30 分钟必须介入）。
+"""星链长任务盯守（2026-12-28 Theo 定口径，取代 12-27 的 30 分钟线）。
 
-查驿站 running 任务，claimed 超 30 分钟仍无回写的列为超限
-（心跳新鲜只说明 wrapper 活着，不说明有进展——2026-12-27 实证：
-opencode 单心跳新鲜却跑了近 6 小时）。同一单只报一次（state 去重），
+执行超时约 25 分钟：claimed 超 25 分钟仍无回写的列为超限。
+处置分流在 guard.heartbeat_sweep：心跳活且远端有产出（PR/分支）
+等跑完不改派；心跳停 >5 分钟或超时无远端产出自动改派。
+同一单只报一次（state 去重），
 终态/消失后清除。处置结果经 `handled` 子命令回写 interventions.jsonl。
 
 用法：
@@ -21,7 +22,7 @@ BASE = pathlib.Path(__file__).resolve().parent
 STATE = BASE / "long_watch_state.json"
 LOG = BASE / "interventions.jsonl"
 TZ = ZoneInfo("Asia/Shanghai")
-LIMIT_SEC = 30 * 60
+LIMIT_SEC = 25 * 60
 
 
 def load_state():
@@ -85,14 +86,14 @@ def check():
              "last_run_at": now.isoformat(timespec="seconds"),
              "fetch_path": path}
     save_state(state)
-    # 陈旧备份 pending 自动回收（2026-12-27 OWNER「下次避免这种事情」）
+    # 陈旧备份 pending 自动回收（2026-12-27 Theo「下次避免这种事情」）
     try:
         from stale_pending_sweep import sweep
         stale = sweep(tasks, key,
                       dry_run=bool(os.environ.get("XINGLIAN_STALE_DRY_RUN")))
     except Exception as e:
         stale = {"error": type(e).__name__}
-    # 假在跑/假done防护（2026-12-28 复盘）：心跳5分钟自动改派+三方对账
+    # 假在跑/假done防护：超时25分钟分流（有产出等跑完/心跳停或无产出改派）+三方对账
     try:
         from guard import heartbeat_sweep, reconcile, load_registry, \
             load_state as guard_load, save_state as guard_save
