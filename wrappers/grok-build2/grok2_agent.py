@@ -259,6 +259,28 @@ def _tracked_communicate(proc, activity, input_bytes=None, timeout=None):
     return b"".join(bufs[proc.stdout]), b"".join(bufs[proc.stderr])
 
 
+def _inject_proxy(env):
+    """给 grok 子进程注入本地代理（2026-12-29 实测省约 25s/单、消启动超时：
+    直连时 statsig/terms 等启动检查逐个超时干等）。代理端口探活通过才注入，
+    代理没开则保持直连不硬断；GROK_PROXY_URL 可覆盖，设空串禁用。"""
+    proxy = os.environ.get("GROK_PROXY_URL", "http://127.0.0.1:7890")
+    if not proxy:
+        return
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(proxy)
+    try:
+        with socket.create_connection((u.hostname or "127.0.0.1", u.port or 7890),
+                                      timeout=1):
+            pass
+    except OSError:
+        log(f"WARN proxy {proxy} unreachable, grok runs direct")
+        return
+    for k in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"):
+        env[k] = proxy
+    env.setdefault("NO_PROXY", "localhost,127.0.0.1")
+
+
 def _grok_once(exe, task, retry_note=""):
     task_dir = WORK_DIR / task["task_id"]
     task_dir.mkdir(parents=True, exist_ok=True)
@@ -278,6 +300,7 @@ def _grok_once(exe, task, retry_note=""):
     # 2026-12-29 根因修复：机动日志被 DEBUG 刷到 38MB，压到 warn；
     # Grok 本身慢（ping~3min/成功单700-1337s），活动摘要供 guard 判活。
     env["RUST_LOG"] = os.environ.get("GROK_RUST_LOG", "warn")
+    _inject_proxy(env)
 
     def heartbeat():
         while not stop_hb.wait(60):
