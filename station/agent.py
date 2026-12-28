@@ -283,7 +283,7 @@ def sweep_stale() -> dict:
 SUMMARY_TASK_FIELDS = ("task_id", "title", "status", "from", "permission",
                        "created_at", "updated_at", "claimed_at", "heartbeat_at",
                        "progress", "timed_out", "approval_reason", "target_agent",
-                       "claimed_by", "approval")
+                       "claimed_by", "approval", "evidence_type")
 
 
 def summarize_task(task: dict) -> dict:
@@ -540,6 +540,7 @@ class Handler(BaseHTTPRequestHandler):
             "approval_reason": approval_reason, "approval": None,
             "result": None, "error": None, "progress": None,
             "target_agent": target_agent, "claimed_by": None,
+            "evidence_type": body.get("evidence_type") if isinstance(body.get("evidence_type"), str) else None,
             "workdir": workdir,
             "claimed_at": None, "heartbeat_at": None, "timed_out": False,
             "created_at": now_iso(),
