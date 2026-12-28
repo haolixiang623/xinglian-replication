@@ -133,6 +133,8 @@ def to_record(t):
             if created and claimed and claimed >= created else None,
         "duration_sec": round((updated - claimed).total_seconds())
             if claimed and updated and updated >= claimed else None,
+        "permission": t.get("permission"),
+        "task_level": t.get("task_level"),
         "failure_class": classify(t),
         "title": (t.get("title") or "")[:80],
     }
