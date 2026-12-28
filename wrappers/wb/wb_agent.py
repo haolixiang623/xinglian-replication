@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""星链 Claude Code wrapper agent（跑在 host-a，Python 标准库零依赖）。
+"""星链 Claude Code wrapper agent（跑在 1 号机，Python 标准库零依赖）。
 
-OWNER 2026-12-19 要求 host-a Claude Code 接入星链。轮询驿站任务队列，
+OWNER 2026-12-19 要求 1 号机 Claude Code 接入星链。轮询驿站任务队列，
 只认领 target_agent 明确标给自己的 pending 任务，经驿站 API 原子认领
 （claim，仅 pending->running）后调 Claude Code CLI `claude -p` 执行，
 结果回写队列。未标注目标的老任务一律不碰，避免抢 PA Bot/Codex 的任务。
@@ -33,7 +33,7 @@ XINGLIAN_DIR = Path(os.environ.get("XINGLIAN_DIR", r"C:\xinglian"))
 WORK_DIR = XINGLIAN_DIR / "wb-work"
 LOG_FILE = XINGLIAN_DIR / "wb-agent.log"
 LOCK_FILE = XINGLIAN_DIR / "wb-agent.lock"
-AGENT_ID = os.environ.get("CLAUDE_AGENT_ID", "wb-a")
+AGENT_ID = os.environ.get("CLAUDE_AGENT_ID", "wb-host-a")
 POLL_SEC = float(os.environ.get("CLAUDE_POLL_SEC", "30"))
 EXEC_TIMEOUT_SEC = float(os.environ.get("CLAUDE_EXEC_TIMEOUT_SEC", "1500"))
 MAX_RESULT_CHARS = 12000
@@ -63,7 +63,7 @@ def find_claude_exe():
     return shutil.which("claude")
 
 
-# --- HTTP 对接 host-b驿站（2026-12-21 迁移：驿站在 host-b Docker，经本机正向隧道 127.0.0.1:18765）---
+# --- HTTP 对接 2 号机驿站（2026-12-21 迁移：驿站在 2 号机 Docker，经本机正向隧道 127.0.0.1:18765）---
 # 轮询 GET /tasks?target_agent=<self>&status=pending；认领/回写 POST /complete；心跳 POST /heartbeat。
 # 只用标准库；密钥只放请求头，不打印、不落日志。
 import urllib.error
@@ -219,7 +219,7 @@ def select_task(tasks):
 
 def build_prompt(task):
     head = (
-        "你是星链网络中的 Claude Code agent（host-a，全自主权限，含合并）。"
+        "你是星链网络中的 Claude Code agent（1 号机，全自主权限，含合并）。"
         "完成下面的任务；合并 PR 前必须确认 checks 全绿；花钱/对外联系/签约须先停下等 OWNER 确认。"
         "结果直接作为最终回复输出，简洁、带依据；"
         "如需读文件，用 Read/Grep/Glob，路径以当前工作目录为界。"

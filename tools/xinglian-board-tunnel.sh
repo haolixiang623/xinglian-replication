@@ -8,7 +8,7 @@
 # no limit param); compression cut transfer ~16.8s -> ~6.5s.
 # fetch_snapshot.py probes this port first and falls back to its cold
 # host-a tunnel when the probe fails.
-exec ssh -C -F /home/<YOUR_USER>/workspace/tools/ssh_config_muse \
+exec ssh -C -F /home/OWNER/workspace/tools/ssh_config_muse \
   -o BatchMode=yes -o ExitOnForwardFailure=yes \
   -o ConnectTimeout=15 \
   -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \

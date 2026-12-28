@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""星链 codex-b wrapper（host-b官方 Codex，OWNER 2026-12-27 批准共用 Plus 账号）。
+"""星链 codex-host-b wrapper（host-b官方 Codex，OWNER 2026-12-27 批准共用 Plus 账号）。
 30秒轮询驿站，只认领标给自己的 pending，原子认领+回读校验，
 codex exec 无头执行，回写三行，上限 merge。readonly=read-only sandbox，
 write/merge=danger-full-access（隔离目录）。出网经白名单代理 18081 + CA bundle。
@@ -14,11 +14,11 @@ import threading
 import time
 from pathlib import Path
 
-XINGLIAN_DIR = Path(os.environ.get("XINGLIAN_DIR", "/opt/xinglian/codex-b"))
+XINGLIAN_DIR = Path(os.environ.get("XINGLIAN_DIR", "/opt/xinglian/codex-host-b"))
 WORK_DIR = XINGLIAN_DIR / "work"
 LOG_FILE = XINGLIAN_DIR / "codex-agent.log"
 LOCK_FILE = XINGLIAN_DIR / "codex-agent.lock"
-AGENT_ID = os.environ.get("CODEX_AGENT_ID", "codex-b")
+AGENT_ID = os.environ.get("CODEX_AGENT_ID", "codex-host-b")
 POLL_SEC = float(os.environ.get("CODEX_POLL_SEC", "30"))
 EXEC_TIMEOUT_SEC = float(os.environ.get("CODEX_EXEC_TIMEOUT_SEC", "2700"))
 MODEL = os.environ.get("CODEX_AGENT_MODEL", "gpt-6-luna")
@@ -58,7 +58,7 @@ def _codex_env():
     if proxy_up:
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
             env.setdefault(k, "http://127.0.0.1:18081")
-        env.setdefault("NO_PROXY", "127.0.0.1,localhost,gateway.example.com")
+        env.setdefault("NO_PROXY", "127.0.0.1,localhost,relay.example.com")
     else:
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
             env.pop(k, None)
@@ -76,7 +76,7 @@ def find_codex_exe():
     return shutil.which("codex")
 
 
-# --- HTTP 对接 host-b驿站（2026-12-21 迁移：驿站在 host-b Docker，经本机正向隧道 127.0.0.1:18765）---
+# --- HTTP 对接 2 号机驿站（2026-12-21 迁移：驿站在 2 号机 Docker，经本机正向隧道 127.0.0.1:18765）---
 # 轮询 GET /tasks?target_agent=<self>&status=pending；认领/回写 POST /complete；心跳 POST /heartbeat。
 # 只用标准库；密钥只放请求头，不打印、不落日志。
 import urllib.error
@@ -233,7 +233,7 @@ def select_task(tasks):
 def build_prompt(task):
     perm = task.get("permission") or "readonly"
     head = (
-        "你是星链网络中的 Codex agent（host-b codex-b，官方账号与首席/参议共享 Plus 额度，"
+        "你是星链网络中的 Codex agent（host-b codex-host-b，官方账号与首席/参议共享 Plus 额度，"
         f"全自主权限含合并；本任务权限档：{perm}）。"
         + ("完成下面的任务，只做只读分析，不修改任何文件。"
            if perm == "readonly" else
@@ -366,7 +366,7 @@ def process_one(exe):
     if exe is None:
         return True  # exe 失效：不 claim，任务留 pending 等重新发现
     task_id = task["task_id"]
-    if not complete(task_id, "claim", "codex-b wrapper claimed"):
+    if not complete(task_id, "claim", "codex-host-b wrapper claimed"):
         log(f"task {task_id} claim failed (already taken), skip")
         return True
     log(f"task {task_id} claimed: {task.get('title', '')[:80]}")
@@ -374,7 +374,7 @@ def process_one(exe):
         permission = task.get("permission")
         if permission not in ("readonly", "write", "merge"):
             complete(task_id, "rejected",
-                     f"codex-b wrapper max_permission=merge, task permission={permission} not executed")
+                     f"codex-host-b wrapper max_permission=merge, task permission={permission} not executed")
             log(f"task {task_id} rejected: permission above merge")
             return True
         result, error = run_codex(exe, task)
@@ -412,13 +412,13 @@ def main():
     once = "--once" in sys.argv[1:]
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     if not once and not acquire_single_instance():
-        log("another codex-b wrapper instance is running, exit")
+        log("another codex-host-b wrapper instance is running, exit")
         return 0
     exe = find_codex_exe()
     if not exe:
         # 不退出：等 exe 重新发现，任务留 pending 不成孤儿
         log("WARN codex executable not found at startup; polling continues, tasks stay pending")
-    log(f"codex-b wrapper start agent={AGENT_ID} poll={POLL_SEC}s exe={exe} model={MODEL} "
+    log(f"codex-host-b wrapper start agent={AGENT_ID} poll={POLL_SEC}s exe={exe} model={MODEL} "
         f"max_permission=merge")
     log(f"transport=http api={API_URL} key_source={'env' if os.environ.get('XINGLIAN_KEY') else KEY_FILE}")
     while True:

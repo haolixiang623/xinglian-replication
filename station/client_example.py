@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Muse 侧调用示例（经 SSH 隧道转发到 host-a后，本地访问 127.0.0.1:18765）。
+"""Muse 侧调用示例（经 SSH 隧道转发到 1 号机后，本地访问 127.0.0.1:18765）。
 
   XINGLIAN_KEY=<共享密钥> python client_example.py
 """

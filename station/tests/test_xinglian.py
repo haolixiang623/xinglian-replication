@@ -590,12 +590,12 @@ class MultiAgentTests(Base):
     max_perm = "readonly"
 
     def test_target_agent_stored_and_exposed(self):
-        code, _ = self.srv.mk("m-codex", target_agent="codex-a")
+        code, _ = self.srv.mk("m-codex", target_agent="codex-host-a")
         self.assertEqual(code, 201)
-        self.assertEqual(self.srv.task_file("m-codex")["target_agent"], "codex-a")
+        self.assertEqual(self.srv.task_file("m-codex")["target_agent"], "codex-host-a")
         code, st = self.srv.call("GET", "/status?task_id=m-codex")
         self.assertEqual((code, st["target_agent"], st["claimed_by"]),
-                         (200, "codex-a", None))
+                         (200, "codex-host-a", None))
 
     def test_untargeted_task_defaults_null(self):
         self.srv.mk("m-legacy")
@@ -609,15 +609,15 @@ class MultiAgentTests(Base):
             self.assertEqual(code, 400, bad)
 
     def test_claimed_by_first_claim_wins(self):
-        self.srv.mk("m-claim", target_agent="codex-a")
+        self.srv.mk("m-claim", target_agent="codex-host-a")
         self.assertEqual(self.srv.call("POST", "/complete",
                                        {"task_id": "m-claim", "status": "running",
-                                        "claimed_by": "codex-a"})[0], 200)
+                                        "claimed_by": "codex-host-a"})[0], 200)
         # 后续回写带别的 claimed_by 不覆盖首次认领归属
         self.assertEqual(self.srv.call("POST", "/complete",
                                        {"task_id": "m-claim", "status": "done",
                                         "result": "ok", "claimed_by": "pa-bot"})[0], 200)
-        self.assertEqual(self.srv.task_file("m-claim")["claimed_by"], "codex-a")
+        self.assertEqual(self.srv.task_file("m-claim")["claimed_by"], "codex-host-a")
 
     def test_invalid_claimed_by_400(self):
         self.srv.mk("m-cb")
@@ -628,10 +628,10 @@ class MultiAgentTests(Base):
         self.assertEqual(self.srv.task_file("m-cb")["status"], "pending")
 
     def test_complete_py_atomic_claim_only_once(self):
-        self.srv.mk("m-cas", target_agent="codex-a")
-        r1 = complete_py(self.tasks, "m-cas", "claim", claimed_by="codex-a")
+        self.srv.mk("m-cas", target_agent="codex-host-a")
+        r1 = complete_py(self.tasks, "m-cas", "claim", claimed_by="codex-host-a")
         self.assertEqual(r1.returncode, 0, r1.stderr)
         r2 = complete_py(self.tasks, "m-cas", "claim", claimed_by="pa-bot")
         self.assertNotEqual(r2.returncode, 0)
         t = self.srv.task_file("m-cas")
-        self.assertEqual((t["status"], t["claimed_by"]), ("running", "codex-a"))
+        self.assertEqual((t["status"], t["claimed_by"]), ("running", "codex-host-a"))

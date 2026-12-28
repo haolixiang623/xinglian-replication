@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""星链 Gemini CLI wrapper agent（跑在 host-a，Python 标准库零依赖）。
+"""星链 Gemini CLI wrapper agent（跑在 1 号机，Python 标准库零依赖）。
 
-OWNER 2026-12-20 批准 host-a装 Gemini CLI wrapper 接入星链。轮询驿站
+OWNER 2026-12-20 批准 1 号机装 Gemini CLI wrapper 接入星链。轮询驿站
 任务队列，只认领 target_agent 明确标给自己的 pending 任务，经
 驿站 API 原子认领（POST /complete，仅 pending->running）后调 Antigravity CLI
 无头模式 `agy -p` 执行（Gemini CLI 个人版 2026-06-18 起停服，
@@ -33,7 +33,7 @@ XINGLIAN_DIR = Path(os.environ.get("XINGLIAN_DIR", "/agy"))
 WORK_DIR = XINGLIAN_DIR / "work"
 LOG_FILE = XINGLIAN_DIR / "agy-agent.log"
 LOCK_FILE = XINGLIAN_DIR / "agy-agent.lock"
-AGENT_ID = os.environ.get("GEMINI_AGENT_ID", "agy-b")
+AGENT_ID = os.environ.get("GEMINI_AGENT_ID", "agy-host-b")
 POLL_SEC = float(os.environ.get("GEMINI_POLL_SEC", "30"))
 EXEC_TIMEOUT_SEC = float(os.environ.get("GEMINI_EXEC_TIMEOUT_SEC", "2700"))  # 复杂任务开发主力：45 分钟（2026-12-26 OWNER 定位）
 MODEL = os.environ.get("GEMINI_AGENT_MODEL")  # 缺省不指定，用账号默认
@@ -72,7 +72,7 @@ def _agy_env():
     if proxy_up:
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
             env.setdefault(k, "http://127.0.0.1:18081")
-        env.setdefault("NO_PROXY", "127.0.0.1,localhost,gateway.example.com")
+        env.setdefault("NO_PROXY", "127.0.0.1,localhost,relay.example.com")
     else:
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
             env.pop(k, None)
@@ -91,7 +91,7 @@ def find_gemini_exe():
     return shutil.which("agy")
 
 
-# --- HTTP 对接 host-b驿站（2026-12-21 迁移：驿站在 host-b Docker，经本机正向隧道 127.0.0.1:18765）---
+# --- HTTP 对接 2 号机驿站（2026-12-21 迁移：驿站在 2 号机 Docker，经本机正向隧道 127.0.0.1:18765）---
 # 轮询 GET /tasks?target_agent=<self>&status=pending；认领/回写 POST /complete；心跳 POST /heartbeat。
 # 只用标准库；密钥只放请求头，不打印、不落日志。
 import urllib.error
@@ -248,7 +248,7 @@ def select_task(tasks):
 def build_prompt(task):
     perm = task.get("permission") or "readonly"
     head = (
-        "你是星链网络中的攻坚工程师 agy-b（host-b，复杂任务开发主力，全自主权限含合并；"
+        "你是星链网络中的攻坚工程师 agy-host-b（2 号机，复杂任务开发主力，全自主权限含合并；"
         f"本任务权限档：{perm}）。"
         + ("完成下面的任务，只做只读分析，不修改任何文件。"
            if perm == "readonly" else

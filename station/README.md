@@ -1,6 +1,6 @@
 # 星链行动 · 最小 agent 服务模板 v0.4
 
-Python 标准库实现，零第三方依赖。部署在 host-a，只绑本机，经 SSH 隧道被 Muse 直连派活。
+Python 标准库实现，零第三方依赖。部署在 1 号机，只绑本机，经 SSH 隧道被 Muse 直连派活。
 协议全文见 `../xinglian-protocol-20261217.md`。
 
 ## 文件
@@ -10,7 +10,7 @@ Python 标准库实现，零第三方依赖。部署在 host-a，只绑本机，
 - `tasks/` — 任务队列，一任务一 JSON 文件（另有 `.xinglian.lock` 锁文件，勿手动删正在用的）
 - `tests/test_xinglian.py` — 回归测试（并发/恢复/权限/心跳），改模板先跑它
 
-## 部署（host-a，PowerShell）
+## 部署（1 号机，PowerShell）
 ```powershell
 $env:XINGLIAN_KEY="<与 OWNER 约定的共享密钥>"        # 必填，≥16 位随机串
 $env:XINGLIAN_MAX_PERMISSION="readonly"            # readonly / write / merge，默认 readonly

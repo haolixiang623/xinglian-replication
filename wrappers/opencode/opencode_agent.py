@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""星链 OpenCode 学习工程师 wrapper（host-a，官方客户端免费模型）。
-30 秒轮询驿站 127.0.0.1:18765，只认领 opencode-a；模型 fallback 链
+"""星链 OpenCode 学习工程师 wrapper（1 号机，官方客户端免费模型）。
+30 秒轮询驿站 127.0.0.1:18765，只认领 opencode-host-a；模型 fallback 链
 mimo-v2.6-flash-free -> deepseek-v4.1-flash-free -> big-pickle（免费层偶发
 server error）。readonly 用 plan agent，write/merge 用 build + --auto。
 权限上限 merge；checks 全绿才合；花钱/对外/签约等 OWNER 确认。
@@ -9,7 +9,7 @@ server error）。readonly 用 plan agent，write/merge 用 build + --auto。
 import json, os, re, subprocess, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 
-AGENT_ID = "opencode-a"
+AGENT_ID = "opencode-host-a"
 MODELS = ["opencode/mimo-v2.6-flash-free", "opencode/deepseek-v4.1-flash-free", "opencode/big-pickle"]
 BASE = r"C:\xinglian"
 HOME_DIR = os.path.join(BASE, "opencode-home")
@@ -97,7 +97,7 @@ def load_tasks():
 
 def build_prompt(task):
     perm = task.get("permission") or "readonly"
-    head = ("你是星链网络中的学习工程师 agent（host-a opencode-a，OpenCode 官方客户端免费模型，"
+    head = ("你是星链网络中的学习工程师 agent（1 号机 opencode-host-a，OpenCode 官方客户端免费模型，"
             "权限 %s，全自主含合并）。在当前工作目录内完成任务；合并 PR 前必须确认 checks 全绿"
             "（GitHub Actions 因账单/额度 job 未启动、非代码红时，以本地门禁证据合并并在 PR 留痕明示豁免；"
             "代码真红不合）；花钱/对外联系/签约必须先停下等 OWNER 确认。结果直接作为最终回复输出，"
@@ -128,7 +128,7 @@ def run_once(task, prompt):
     finally: s.close()
     if proxy:
         env["HTTP_PROXY"] = env["HTTPS_PROXY"] = "http://127.0.0.1:7897"
-        env["NO_PROXY"] = "127.0.0.1,localhost,gateway.example.com"
+        env["NO_PROXY"] = "127.0.0.1,localhost,relay.example.com"
     errors = []
     for model in MODELS:
         cmd = [EXE, "run", "-m", model, "--format", "json",

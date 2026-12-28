@@ -4,7 +4,7 @@
 规则（OWNER 2026-12-21 批准 A 案设立）：
 - 筛异常：failed/rejected、pending 超 24h、running 心跳超时、认领与标的归属不一致、
   超有效权限执行、done 无回写要点。（巡查使 PA Bot 已于 2026-12-24 按 OWNER 决定移除，不再轮值）
-- 异构互审轮值：write/merge 已完成任务须异构复核，轮值序 审查官→副参议→首席工程师（2026-12-25 参议/副参议对调后轮值成员不变，gemini-a 现为副参议；参议 codex2 astra 额度节制不入日常轮值），
+- 异构互审轮值：write/merge 已完成任务须异构复核，轮值序 审查官→副参议→首席工程师（2026-12-25 参议/副参议对调后轮值成员不变，gemini-host-a 现为副参议；参议 codex2 astra 额度节制不入日常轮值），
   避开执行者本人（禁止自审）；已复核任务记 state，不重复派。
 - 审计落点：audit-log.jsonl（append-only）+ latest.md（本次筛查报告）。
 用法：inspect.py [--snapshot PATH] [--mark-audited TASK_ID ...]
@@ -19,8 +19,8 @@ SNAPSHOT = Path.home() / "workspace/xinglian-board/snapshot.json"
 STATE = HERE / "state.json"
 LOG = HERE / "audit-log.jsonl"
 LATEST = HERE / "latest.md"
-ROTATION = ["claude-code-a", "gemini-a", "codex-a"]  # 审查官→副参议(gemini-a)→首席工程师（巡查使 2026-12-24 移除；2026-12-25 对调后成员不变）
-TITLES = {"claude-code-a": "审查官", "gemini-a": "副参议", "codex-a": "首席工程师"}
+ROTATION = ["claude-code-host-a", "gemini-host-a", "codex-host-a"]  # 审查官→副参议(gemini-host-a)→首席工程师（巡查使 2026-12-24 移除；2026-12-25 对调后成员不变）
+TITLES = {"claude-code-host-a": "审查官", "gemini-host-a": "副参议", "codex-host-a": "首席工程师"}
 EFFECTIVE = {}  # 现行执行层六位均 merge（巡查使 readonly 口径随 2026-12-24 移除作废）
 RANK = {"readonly": 0, "write": 1, "merge": 2}
 

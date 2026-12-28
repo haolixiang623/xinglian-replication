@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""星链 host-b工程师 wrapper（claude/codex 共用，host python3.6 兼容）。
+"""星链 2 号机工程师 wrapper（claude/codex 共用，host python3.6 兼容）。
 
 每位 agent 一个 systemd 服务，env 区分 AGENT_ID/AGENT_KIND/AGENT_MODEL/
 AGENT_DIR。30 秒轮询驿站 127.0.0.1:18765，只认领标给自己的任务；
@@ -164,7 +164,7 @@ def load_tasks():
 def build_prompt(task):
     perm = task.get("permission") or "readonly"
     head = (
-        "你是星链网络中的工程师 agent（host-b %s，模型 %s，权限 %s，全自主含合并）。"
+        "你是星链网络中的工程师 agent（2 号机 %s，模型 %s，权限 %s，全自主含合并）。"
         "在当前工作目录内完成任务；合并 PR 前必须确认 checks 全绿"
         "（GitHub Actions 因账单/额度 job 未启动、非代码红时，以本地门禁证据合并并在 PR 留痕明示豁免；代码真红不合）；"
         "花钱/对外联系/签约必须先停下等 OWNER 确认。结果直接作为最终回复输出，简洁、带依据，列改动文件与验证结果。"
@@ -206,7 +206,7 @@ def docker_cmd(task):
             cmd += ["--tools", "Read,Grep,Glob"]
         cmd += ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
         return cmd
-    # host-b user.max_user_namespaces=0，codex 自带 bwrap 沙箱起不来（readonly 实测全挂），
+    # 2 号机 user.max_user_namespaces=0，codex 自带 bwrap 沙箱起不来（readonly 实测全挂），
     # 故 codex 恒 danger-full-access；readonly 靠提示词约束+事后审计，与现有六位 full-access 口径一致。
     sandbox = "danger-full-access"
     return base + [

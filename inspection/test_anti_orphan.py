@@ -13,9 +13,9 @@ from pathlib import Path
 
 os.environ["XINGLIAN_DIR"] = tempfile.mkdtemp(prefix="xl-anti-orphan-")
 CASES = [
-    ("codex_agent", "xinglian-codex/codex_agent.py", "find_codex_exe", "run_codex", "codex-a"),
-    ("claude_agent", "xinglian-claude/claude_agent.py", "find_claude_exe", "run_claude", "claude-code-a"),
-    ("gemini_agent", "xinglian-gemini/gemini_agent.py", "find_gemini_exe", "run_gemini", "gemini-a"),
+    ("codex_agent", "xinglian-codex/codex_agent.py", "find_codex_exe", "run_codex", "codex-host-a"),
+    ("claude_agent", "xinglian-claude/claude_agent.py", "find_claude_exe", "run_claude", "claude-code-host-a"),
+    ("gemini_agent", "xinglian-gemini/gemini_agent.py", "find_gemini_exe", "run_gemini", "gemini-host-a"),
 ]
 BASE = Path.home() / "workspace/proactivity"
 failures = []

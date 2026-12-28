@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""星链 Grok Build wrapper agent（跑在 host-a，Python 标准库零依赖）。
+"""星链 Grok Build wrapper agent（跑在 1 号机，Python 标准库零依赖）。
 
 OWNER 2026-12-23 指示安装 Grok Build 并接入星链。与 Grok Bot（PA Bot
 巡查使，桌面应用）是两个东西，本 wrapper 只驱动 Grok Build CLI `grok`。
 
-与旧三 wrapper 的区别：驿站队列已迁出 host-a文件目录（2026-12-21），
+与旧三 wrapper 的区别：驿站队列已迁出 1 号机文件目录（2026-12-21），
 旧文件队列冻结；本 wrapper 走驿站 API（127.0.0.1:18765 转发）：
 GET /tasks 轮询、POST /complete 认领（pending->running 原子转移，
 claimed_by 首次留痕）后回读 /status 校验归属、POST /heartbeat 续命、
-POST /complete 回写终态。只认领 target_agent=AGENT_ID（环境变量 GROK_AGENT_ID，默认 grok-build-a）的任务；第二账号实例 grok-build2-a 以 GROK_HOME=C:\\xinglian\\grok-home-2 隔离凭据。
+POST /complete 回写终态。只认领 target_agent=AGENT_ID（环境变量 GROK_AGENT_ID，默认 grok-build-host-a）的任务；第二账号实例 grok-build2-host-a 以 GROK_HOME=C:\\xinglian\\grok-home-2 隔离凭据。
 
 权限上限 merge（OWNER 2026-12-21 全自主）：
 - readonly：--permission-mode dontAsk + --tools Read,Grep,Glob
@@ -49,7 +49,7 @@ KEY_FILE = Path(os.environ.get("XINGLIAN_KEY_FILE") or (XINGLIAN_DIR / ".xinglia
 WORK_DIR = Path(os.environ.get("GROK_WORK_DIR") or (XINGLIAN_DIR / "grok-work"))
 LOG_FILE = Path(os.environ.get("GROK_LOG_FILE") or (XINGLIAN_DIR / "grok-agent.log"))
 LOCK_FILE = Path(os.environ.get("GROK_LOCK_FILE") or (XINGLIAN_DIR / "grok-agent.lock"))
-AGENT_ID = os.environ.get("GROK_AGENT_ID", "grok-build-a")
+AGENT_ID = os.environ.get("GROK_AGENT_ID", "grok-build-host-a")
 ROLE_TITLE = os.environ.get("GROK_ROLE_TITLE", "Grok 工程师")
 GROK_HOME_DIR = os.environ.get("GROK_HOME")  # second account isolation; None = default ~/.grok
 POLL_SEC = float(os.environ.get("GROK_POLL_SEC", "30"))
@@ -133,7 +133,7 @@ def select_task(tasks):
 def build_prompt(task, retry_note=""):
     perm = task.get("permission") or "readonly"
     head = (
-        f"你是星链网络中的 Grok Build agent（host-a，岗位「{ROLE_TITLE}」，"
+        f"你是星链网络中的 Grok Build agent（1 号机，岗位「{ROLE_TITLE}」，"
         "全自主权限含合并）。完成下面的任务，结果直接作为最终回复输出，"
         "简洁、带依据。两道硬门：合并 PR 前必须确认 checks 全绿；"
         "花钱、对外联系、签约必须先停下等 OWNER 确认，不得自行执行。"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """星链行动 · 最小 agent 服务模板（Python 标准库，零第三方依赖）v0.7
 
-部署在 host-a，只绑内网地址，经加密网（SSH 隧道/Tailscale）被 Muse 直连。
+部署在 1 号机，只绑内网地址，经加密网（SSH 隧道/Tailscale）被 Muse 直连。
 任务队列落文件：tasks/<task_id>.json，结果由本机 agent 处理后回写同一文件。
 
 用法:
@@ -670,7 +670,7 @@ def main():
     poll_interval_sec()     # 非法轮询间隔拒绝启动
     # 启动恢复：pending 原样保留；stale running 回收为 failed；损坏文件只报告不崩
     # 日志非阻塞：stdout 被管道/服务管理器托管且无人消费时，宁可丢日志不堵服务
-    # os.set_blocking 仅 Unix 有（Windows 无此属性，2026-12-18 host-a部署实测）
+    # os.set_blocking 仅 Unix 有（Windows 无此属性，2026-12-18 1 号机部署实测）
     if hasattr(os, "set_blocking"):
         with contextlib.suppress(OSError, ValueError):
             os.set_blocking(sys.stdout.fileno(), False)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""星链 Codex wrapper agent（跑在 host-a，Python 标准库零依赖）。
+"""星链 Codex wrapper agent（跑在 1 号机，Python 标准库零依赖）。
 
 轮询驿站任务队列，只认领 target_agent 明确标给自己的 pending 任务，
 经驿站 API 原子认领（POST /complete，仅 pending->running）后调 Codex CLI
@@ -27,15 +27,15 @@ import time
 from pathlib import Path
 
 XINGLIAN_DIR = Path(os.environ.get("XINGLIAN_DIR", r"C:\xinglian"))
-# 多实例参数化（2026-12-24 新增副参议 codex2-a）：默认值为首席工程师
-# codex-a 现行路径，行为不变；第二实例经环境变量指向独立
+# 多实例参数化（2026-12-24 新增副参议 codex2-host-a）：默认值为首席工程师
+# codex-host-a 现行路径，行为不变；第二实例经环境变量指向独立
 # CODEX_HOME/工作目录/日志/单实例锁，模型由各自 CODEX_HOME 的
 # config.toml 决定（首席 gpt-6-luna、副参议 gpt-6.3-astra）。
 CODEX_HOME = Path(os.environ.get("CODEX_HOME_DIR") or (XINGLIAN_DIR / "codex-home"))
 WORK_DIR = Path(os.environ.get("CODEX_WORK_DIR") or (XINGLIAN_DIR / "codex-work"))
 LOG_FILE = Path(os.environ.get("CODEX_LOG_FILE") or (XINGLIAN_DIR / "codex-agent.log"))
 LOCK_FILE = Path(os.environ.get("CODEX_LOCK_FILE") or (XINGLIAN_DIR / "codex-agent.lock"))
-AGENT_ID = os.environ.get("CODEX_AGENT_ID", "codex-a")
+AGENT_ID = os.environ.get("CODEX_AGENT_ID", "codex-host-a")
 POLL_SEC = float(os.environ.get("CODEX_POLL_SEC", "30"))
 EXEC_TIMEOUT_SEC = float(os.environ.get("CODEX_EXEC_TIMEOUT_SEC", "1500"))
 MAX_RESULT_CHARS = 12000
@@ -115,7 +115,7 @@ def ensure_auth(exe):
     return False
 
 
-# --- HTTP 对接 host-b驿站（2026-12-21 迁移：驿站在 host-b Docker，经本机正向隧道 127.0.0.1:18765）---
+# --- HTTP 对接 2 号机驿站（2026-12-21 迁移：驿站在 2 号机 Docker，经本机正向隧道 127.0.0.1:18765）---
 # 轮询 GET /tasks?target_agent=<self>&status=pending；认领/回写 POST /complete；心跳 POST /heartbeat。
 # 只用标准库；密钥只放请求头，不打印、不落日志。
 import urllib.error
@@ -272,7 +272,7 @@ def select_task(tasks):
 def build_prompt(task):
     if task.get("permission") in ("write", "merge"):
         head = (
-            "你是星链网络中的 Codex agent（host-a，全自主权限含合并）。"
+            "你是星链网络中的 Codex agent（1 号机，全自主权限含合并）。"
             "在当前工作目录内完成下面的任务，可以修改文件；git commit/push/合并"
             "按任务指令执行，合并 PR 前必须确认 checks 全绿；花钱、对外联系、"
             "签约必须先停下等 OWNER 确认。完成后在最终回复里列出改动文件清单"
@@ -280,7 +280,7 @@ def build_prompt(task):
         )
     else:
         head = (
-            "你是星链网络中的 Codex agent（host-a，只读权限）。完成下面的任务，"
+            "你是星链网络中的 Codex agent（1 号机，只读权限）。完成下面的任务，"
             "只做只读分析，不修改任何文件。结果直接作为最终回复输出，简洁、带依据。"
         )
     parts = [

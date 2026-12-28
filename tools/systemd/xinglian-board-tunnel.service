@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/bin/bash /home/<YOUR_USER>/workspace/tools/xinglian-board-tunnel.sh
+ExecStart=/bin/bash /home/OWNER/workspace/tools/xinglian-board-tunnel.sh
 Restart=always
 RestartSec=10
 TimeoutStopSec=15
