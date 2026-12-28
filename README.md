@@ -7,7 +7,7 @@
 ## 结构
 
 - `station/` — 驿站运行代码（Docker，只绑回环，共享 key 鉴权）。
-- `wrappers/` — 各执行官 wrapper 源码（Codex / Claude Code / Gemini agy / Grok Build / OpenCode / WorkBuddy 等）。
+- `wrappers/` — 各执行官 wrapper 源码（Codex / Claude Code / Gemini agy / Grok Build / WorkBuddy 等）。
 - `board/` + `board-frontend/` — 星盘大盘抓取脚本、数据契约与参考前端。
 - `inspection/` — 监察轮值筛查与复核派单。
 - `promotion/` — 晋升机制指标脚本（台账用 example，真实台账不入仓）。
