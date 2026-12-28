@@ -1,5 +1,7 @@
 import base64, json, subprocess, sys
-# usage: xinglian_dispatch.py dispatch <target> <perm> <title> <instruction_file>
+# usage: xinglian_dispatch.py dispatch <target> <perm> <title> <instruction_file> [evidence_type]
+# evidence_type: code-merged|doc-landed|review-conclusion|deploy-smoke|research-source|waived:<理由>
+# 缺省按 perm 推断并告警（试点软拦截）；指令文件头可写 evidence_type: xxx
 #        xinglian_dispatch.py status <task_id>
 KEY = open("/home/hatch/workspace/tools/.xinglian-key").read().strip()
 def run_ps(ps):
@@ -27,8 +29,24 @@ if sys.argv[1] == "dispatch":
         block = f"只读/无deploy key，不能接 {perm} 单（{agent.get('dispatch_block_note','')}）"
     if block and not os.environ.get("XINGLIAN_FORCE"):
         sys.exit(f"ERROR: 派活拦截 {target}: {block}。换空闲可写位，或确需强派设 XINGLIAN_FORCE=1")
-    payload = {"from":"muse-ontology","title":title,"instruction":open(ifile).read(),
-               "permission":perm,"target_agent":target}
+    instr = open(ifile).read()
+    import re
+    EVIDENCE_TYPES = ("code-merged","doc-landed","review-conclusion","deploy-smoke","research-source")
+    evidence_type = sys.argv[6] if len(sys.argv) > 6 else None
+    if not evidence_type:
+        m = re.search(r"(?m)^evidence_type:\s*(\S+.*)$", instr)
+        evidence_type = m.group(1).strip() if m else None
+    if not evidence_type:
+        evidence_type = {"merge":"code-merged","write":"doc-landed"}.get(perm,"review-conclusion")
+        print(f"WARN: 未带 evidence_type，按 perm={perm} 推断为 {evidence_type}（试点口径：派单应显式带）", file=sys.stderr)
+    if evidence_type not in EVIDENCE_TYPES and not evidence_type.startswith("waived:"):
+        sys.exit(f"ERROR: evidence_type '{evidence_type}' 不合法，须为 {EVIDENCE_TYPES} 或 waived:<理由>")
+    if "evidence_ref" not in instr:
+        instr += (f"\n\n【验收证据】evidence_type: {evidence_type}。done 回写必须带一行 "
+                  "evidence_ref: <合并commit/PR号|落仓路径|评审结论|冒烟结果|来源链接>，"
+                  "空=未完成，不认口头 done（waived 须写理由）。\n")
+    payload = {"from":"muse-ontology","title":title,"instruction":instr,
+               "permission":perm,"target_agent":target,"evidence_type":evidence_type}
     b64 = base64.b64encode(json.dumps(payload, ensure_ascii=False).encode()).decode()
     run_ps(f"""
 $body = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{b64}'))
