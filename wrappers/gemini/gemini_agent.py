@@ -286,6 +286,93 @@ def build_cmd(exe, prompt, permission="readonly"):
     return cmd
 
 
+
+# --- 活动心跳（2026-12-29 盲区三招）：心跳 progress 带 act: 摘要，
+# guard 据最近输出/最近文件改动判「还在干活」等跑完，不误改派。
+# 格式 act:out_lines=N out_bytes=N out_age=秒(-1=尚无输出) files=N files_age=秒(-1=无改动)
+class _Activity:
+    def __init__(self, cwd):
+        self.cwd = str(cwd)
+        self.started = time.time()
+        self.out_lines = 0
+        self.out_bytes = 0
+        self.last_out_at = None
+        self._lock = threading.Lock()
+
+    def feed(self, chunk):
+        if not chunk:
+            return
+        with self._lock:
+            self.out_bytes += len(chunk)
+            self.out_lines += chunk.count(b"\n")
+            self.last_out_at = time.time()
+
+    def _changed_files(self):
+        n, newest, seen = 0, None, 0
+        for root, dirs, files in os.walk(self.cwd):
+            dirs[:] = [d for d in dirs if d not in
+                       (".git", "node_modules", "__pycache__", ".venv", "venv")]
+            for fn in files:
+                seen += 1
+                if seen > 20000:
+                    return n, newest
+                try:
+                    mt = os.path.getmtime(os.path.join(root, fn))
+                except OSError:
+                    continue
+                if mt >= self.started - 2:
+                    n += 1
+                    newest = mt if newest is None else max(newest, mt)
+        return n, newest
+
+    def summary(self):
+        now = time.time()
+        with self._lock:
+            lines, nbytes, last = self.out_lines, self.out_bytes, self.last_out_at
+        try:
+            files, newest = self._changed_files()
+        except Exception:
+            files, newest = 0, None
+        out_age = int(now - last) if last else -1
+        files_age = int(now - newest) if newest else -1
+        return (f"act:out_lines={lines} out_bytes={nbytes} out_age={out_age} "
+                f"files={files} files_age={files_age}")
+
+
+def _tracked_communicate(proc, activity, input_bytes=None, timeout=None):
+    """替代 proc.communicate：边读边记输出活动，超时抛 TimeoutExpired。"""
+    bufs = {proc.stdout: [], proc.stderr: []}
+
+    def reader(stream):
+        try:
+            while True:
+                chunk = stream.read1(65536) if hasattr(stream, "read1") else stream.read(65536)
+                if not chunk:
+                    break
+                activity.feed(chunk)
+                bufs[stream].append(chunk)
+        except Exception:
+            pass
+
+    threads = [threading.Thread(target=reader, args=(s,), daemon=True)
+               for s in bufs if s is not None]
+    for t in threads:
+        t.start()
+    if input_bytes is not None and proc.stdin is not None:
+        try:
+            proc.stdin.write(input_bytes)
+            proc.stdin.close()
+        except Exception:
+            pass
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise
+    for t in threads:
+        t.join(timeout=5)
+    return b"".join(bufs[proc.stdout]), b"".join(bufs[proc.stderr])
+
+
 def run_gemini(exe, task):
     task_dir = WORK_DIR / task["task_id"]
     task_dir.mkdir(parents=True, exist_ok=True)
@@ -294,11 +381,13 @@ def run_gemini(exe, task):
     env = _agy_env()
     started = time.time()
     stop_hb = threading.Event()
+    activity = _Activity(cwd)
 
     def heartbeat():
         while not stop_hb.wait(60):
             complete(task["task_id"], "heartbeat",
-                     f"agy -p running {int(time.time() - started)}s")
+                     f"agy -p running {int(time.time() - started)}s "
+                     + activity.summary())
 
     hb = threading.Thread(target=heartbeat, daemon=True)
     hb.start()
@@ -307,7 +396,7 @@ def run_gemini(exe, task):
                                 cwd=str(cwd), stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
-            out_b, err_b = proc.communicate(timeout=EXEC_TIMEOUT_SEC + 60)
+            out_b, err_b = _tracked_communicate(proc, activity, timeout=EXEC_TIMEOUT_SEC + 60)
             exit_code = proc.returncode
         except subprocess.TimeoutExpired:
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
