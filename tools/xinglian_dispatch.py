@@ -5,8 +5,8 @@ import base64, json, subprocess, sys
 #   L0批量=机械/批量/搬运，便宜免费池（flash-lite/deepseek-flash 应急/wb），禁占评审席
 #   L1日常=常规开发/评审，general_first 主力（luna/Neon/grok）；失败两次 guard 自动升 L2
 #   L2攻坚=复杂/跨模块/疑难，强模型席（agy/codex，Neon High/reasoning high），禁便宜池
-#   L3裁决=架构裁决/异构评审/终审，只派参议/副参议、readonly、evidence=review-conclusion
-# 参议 codex2-host-a 不做编码：L0-L2 禁派。强派设 XINGLIAN_FORCE=1。
+#   L3裁决=架构裁决/异构评审/终审，只派副参议（参议 codex2-host-a 已随ChatGPT到期下线2026-12-29）、readonly、evidence=review-conclusion
+# 强派设 XINGLIAN_FORCE=1。
 #        xinglian_dispatch.py status <task_id>
 KEY = open("/home/hatch/workspace/tools/.xinglian-key").read().strip()
 def run_ps(ps):
@@ -55,17 +55,17 @@ if sys.argv[1] == "dispatch":
         sys.exit("ERROR: task_level 必填（L0批量/L1日常/L2攻坚/L3裁决），"
                  "作第7参或指令文件头 task_level: L1")
     CHEAP = {"gemini2-host-b","gemini3-host-b","gemini4-host-b","wb-host-a"}
-    REVIEW = {"codex2-host-a","gemini-host-a"}
+    REVIEW = {"gemini-host-a"}  # codex2-host-a 2026-12-29 ChatGPT到期下线
     lvl_block = None
     if task_level == "L3":
         if target not in REVIEW:
-            lvl_block = "L3裁决只派参议/副参议（codex2-host-a/gemini-host-a）"
+            lvl_block = "L3裁决只派副参议（gemini-host-a；参议codex2已下线）"
         elif perm != "readonly":
             lvl_block = "L3裁决只接 readonly"
         elif evidence_type != "review-conclusion":
             lvl_block = "L3裁决 evidence_type 须 review-conclusion"
     elif target == "codex2-host-a":
-        lvl_block = "参议不做编码，L0-L2 禁派 codex2-host-a"
+        lvl_block = "参议已下线（ChatGPT到期），禁派 codex2-host-a"
     elif task_level == "L0" and target in REVIEW:
         lvl_block = "L0批量禁占评审席，走便宜免费池"
     elif task_level == "L2" and target in CHEAP:
