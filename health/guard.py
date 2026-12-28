@@ -10,6 +10,8 @@
 3. 停用/只读通道派活拦截：注册表 dispatchable/can_merge/channel_status
    在 dispatch 工具与改派选位时校验（见 xinglian_dispatch.py）。
 4. 三方对账：驿站状态 vs 大盘快照 vs 远端合并证据，不一致列出。
+5. 验收证据（2026-12-28 试点）：派单带 evidence_type，done 回写无
+   evidence_ref 标 unfinished（未完成），waived:<理由> 豁免。
 
 用法：
   guard.py check [--dry-run]     # 心跳改派 + 假done核查 + 三方对账
@@ -140,6 +142,29 @@ def verify_done(task, cache=None):
         out["checked_at"] = datetime.now(TZ).isoformat(timespec="seconds")
         cache[tid] = out
     return out
+
+
+EVIDENCE_TYPE_RE = re.compile(r"evidence_type:\s*([\w-]+(?::[^\n。]+)?)")
+EVIDENCE_REF_RE = re.compile(r"(?m)^evidence_ref:\s*(\S.*)$")
+
+
+def evidence_check(task):
+    """验收证据核查。返回 None=通过/不适用，否则 unfinished 详情。"""
+    if task.get("status") != "done":
+        return None
+    etype = task.get("evidence_type")
+    if not etype:
+        m = EVIDENCE_TYPE_RE.search(task.get("instruction") or "")
+        etype = m.group(1).strip() if m else None
+    if not etype or etype.startswith("waived"):
+        return None  # 试点前旧单/已豁免不追溯
+    m = EVIDENCE_REF_RE.search(task.get("result") or "")
+    if m and m.group(1).strip() not in ("无", "none", "None", "-"):
+        return None
+    return {"task_id": task.get("task_id"),
+            "agent": task.get("claimed_by") or task.get("target_agent"),
+            "title": (task.get("title") or "")[:80],
+            "evidence_type": etype, "verdict": "unfinished-无evidence_ref"}
 
 
 # ---- 机制2：心跳超限自动改派 ----
@@ -279,8 +304,10 @@ def reconcile(tasks, state, now=None):
                             "agent": t.get("claimed_by") or t.get("target_agent"),
                             "title": (t.get("title") or "")[:80],
                             "evidence": v["evidence"]})
+    unfinished = [u for t in tasks
+                  if (u := evidence_check(t)) is not None]
     return {"board": board_info, "board_mismatches": issues[:20],
-            "suspect_done": suspect}
+            "suspect_done": suspect, "unfinished_no_evidence": unfinished}
 
 
 def check(dry_run=False):
