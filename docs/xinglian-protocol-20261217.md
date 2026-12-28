@@ -258,3 +258,11 @@ Muse（云电脑） ──SSH ProxyJump 经 2 号机──▶ 1 号机 agent 服
 - 执行官选模型规则：L0 批量=机械/批量/搬运，走便宜免费池（flash-lite/deepseek-flash 应急/wb），禁占评审席；L1 日常=常规开发/评审，走 general_first 主力（luna/Neon/grok）；L2 攻坚=复杂/跨模块/疑难，走强模型席（agy/codex，Neon High/reasoning high），禁便宜池；L3 裁决=架构裁决/异构评审/终审，只派参议/副参议、readonly、evidence_type=review-conclusion。参议不做编码，L0-L2 禁派。分级拦截确需强派设 `XINGLIAN_FORCE=1`。
 - L1 失败两次自动升 L2：guard 每轮扫同题（core_title）L1 failed>=2、无 done/在途同题、未升过，自动升 L2 改派强模型席（同题只升一次，指令含先核远端防重复、回写带 evidence_ref）；无空闲 L2 席只报警。
 - guard 改派选位按分级偏好（LEVEL_PREFER），改派/升档单带 task_level+evidence_type；对账输出 task_levels 分级状态统计。
+
+## §20 活动心跳与先建分支早推（2026-12-29 盲区三招）
+
+- 背景：超时判定原只认远端 PR/分支，只在本地改文件未推的单会被误改派。
+- wrapper 心跳 progress 带活动摘要：`act:out_lines=N out_bytes=N out_age=秒(-1=尚无输出) files=N files_age=秒(-1=无改动)`。输出经边读边记（替代 communicate），files 为工作区内任务开始后改动文件数（跳过 .git/node_modules 等，扫描上限 2 万条）。
+- guard 超时判定顺序：心跳活动（近 5 分钟有输出或文件改动=还在干活，等跑完）→ 远端产出 → 都无才改派。无 act 摘要的旧 wrapper 回退远端判定。
+- 派单模板：write/merge 单自动附【先建分支早推】，开工先建任务分支推远端（分支名/PR 标题带任务编号）再施工；活动摘要是兜底，不替代早推。
+- 注：agy/claude `-p` json 输出多在结束时一次吐出，out_lines 中途可能为 0，此时主要靠 files/files_age；只读分析单无文件改动，靠 readonly 豁免与心跳本身。
