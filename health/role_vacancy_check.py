@@ -36,7 +36,7 @@ def sync_board(reg):
         ra = by_id.get(ba["id"])
         if not ra: continue
         for k in ("role_title", "subtitle", "duty", "dispatch_tier",
-                  "dispatchable", "channel_status", "status", "dispatch_block_note"):
+                  "dispatchable", "channel_status", "status", "dispatch_block_note", "skeleton_tier"):
             if k in ra: ba[k] = ra[k]
     save(BOARD, board)
 
@@ -45,7 +45,9 @@ def check(reg):
     by_id = {a["agent_id"]: a for a in reg["agents"]}
     vacancies, proposals = [], []
     for post, cfg in reg.get("key_posts", {}).items():
-        holder = by_id.get(cfg["holder"])
+        if cfg.get("vacant_no_fill"):
+            continue  # 最小骨架空缺不补（Theo确认），不报警
+        holder = by_id.get(cfg.get("holder"))
         if holder and holder.get("dispatchable", True) and holder.get("status") != "offline":
             continue
         vacancies.append({"post": post, "holder": cfg["holder"],
