@@ -4,7 +4,7 @@
 四机制：
 1. 验收认远端：write/merge 的 done 回写须带 PR 号或 commit，且经
    GitHub 核实已合并进 main；无证据/未合并标 suspect（存疑），不算完成。
-2. 盯守口径（2026-12-28 Theo 定）：执行超时约 25 分钟；心跳活且
+2. 盯守口径（2026-12-28 OWNER 定）：执行超时约 25 分钟；心跳活且
    远端有产出（PR/分支）等跑完不改派；心跳停 >5 分钟、或超时仍
    无远端产出、或 pending >5 分钟未认领，自动改派空闲可派位并标
    原单 failed 防重复；同轮 >=3 位心跳同时停判基础设施故障，
@@ -14,6 +14,8 @@
 4. 三方对账：驿站状态 vs 大盘快照 vs 远端合并证据，不一致列出。
 5. 验收证据（2026-12-28 试点）：派单带 evidence_type，done 回写无
    evidence_ref 标 unfinished（未完成），waived:<理由> 豁免。
+7. 活动心跳（2026-12-29 盲区三招）：wrapper 心跳带 act: 输出/
+   文件改动摘要，超时但近5分钟有活动等跑完，不误改派。
 6. 任务分级（2026-12-28）：派单 task_level 与 evidence_type 一起必填
    L0批量（便宜免费池）/L1日常（general_first 主力）/L2攻坚（强模型席）
    /L3裁决（参议/副参议 readonly 评审）；L1 同题失败两次自动升 L2
@@ -56,7 +58,7 @@ LEVEL_PREFER = {
     "L0": ["gemini4-host-b", "gemini3-host-b", "gemini2-host-b", "wb-host-a"],
     "L1": PREFER,
     "L2": ["agy-host-b", "agy2-host-a", "codex-host-a", "agy3-host-a", "codex-host-b"],
-    "L3": ["gemini-host-a"],
+    "L3": ["codex2-host-a", "gemini-host-a"],
 }
 LEVEL_RE = re.compile(r"task_level:\s*(L[0-3])\b")
 
@@ -231,6 +233,30 @@ def remote_output(task, cache):
     return False, f"{repo}无{'/'.join(tids)}的PR/分支"
 
 
+
+ACT_RE = re.compile(r"act:out_lines=(\d+) out_bytes=(\d+) out_age=(-?\d+) "
+                    r"files=(\d+) files_age=(-?\d+)")
+ACT_RECENT_SEC = 5 * 60  # 最近输出/文件改动在 5 分钟内=还在干活
+
+
+def activity_progress(task):
+    """盲区三招（2026-12-29）：wrapper 心跳 progress 带 act: 摘要。
+    返回 (True/False/None, evidence)：True=近5分钟有输出或文件改动，
+    等跑完；False=有摘要但输出与改动都停超5分钟；None=无摘要（旧
+    wrapper）回退远端产出判定。"""
+    m = ACT_RE.search(task.get("progress") or "")
+    if not m:
+        return None, "心跳无act摘要"
+    lines, _bytes, out_age, files, files_age = (int(x) for x in m.groups())
+    ev = (f"act out_lines={lines} out_age={out_age}s "
+          f"files={files} files_age={files_age}s")
+    if 0 <= out_age <= ACT_RECENT_SEC:
+        return True, ev + "（近5分钟有输出）"
+    if files > 0 and 0 <= files_age <= ACT_RECENT_SEC:
+        return True, ev + "（近5分钟有文件改动）"
+    return False, ev + "（输出与改动均停超5分钟）"
+
+
 def post_json(path, key, payload):
     body = json.dumps(payload, ensure_ascii=False).encode()
     req = urllib.request.Request(
@@ -272,8 +298,20 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
                 stale.append((t, "running心跳停超5分钟"))
                 infra_agents.add(t.get("claimed_by") or t.get("target_agent"))
             elif elapsed > EXEC_LIMIT_SEC:
-                # 超时约25分钟：心跳活+远端有产出等跑完；无产出改派
+                # 超时约25分钟：先看活动摘要（近5分钟有输出/文件改动
+                # 等跑完，补本地未推分支盲区），再看远端产出；都无改派
+                act, act_ev = activity_progress(t)
+                if act:
+                    waiting.append({"task_id": t.get("task_id"),
+                                    "title": (t.get("title") or "")[:80],
+                                    "agent": t.get("claimed_by") or t.get("target_agent"),
+                                    "elapsed_min": round(elapsed / 60),
+                                    "action": "wait-超时但心跳活动显示还在干活等跑完",
+                                    "evidence": act_ev})
+                    continue
                 has_out, ev = remote_output(t, remote_cache)
+                if act is False:
+                    ev = act_ev + "；" + ev
                 if has_out:
                     waiting.append({"task_id": t.get("task_id"),
                                     "title": (t.get("title") or "")[:80],
