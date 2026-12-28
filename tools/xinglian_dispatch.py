@@ -5,7 +5,7 @@ import base64, json, subprocess, sys
 #   L0批量=机械/批量/搬运，便宜免费池（flash-lite/deepseek-flash 应急/wb），禁占评审席
 #   L1日常=常规开发/评审，general_first 主力（luna/Neon/grok）；失败两次 guard 自动升 L2
 #   L2攻坚=复杂/跨模块/疑难，强模型席（agy/codex，Neon High/reasoning high），禁便宜池
-#   L3裁决=架构裁决/异构评审/终审，只派参议（参议 codex2-host-a 已随ChatGPT到期下线2026-12-29）、readonly、evidence=review-conclusion
+#   L3裁决=架构裁决/异构评审/终审，只派副参议（参议 codex2-host-a 已随ChatGPT到期下线2026-12-29）、readonly、evidence=review-conclusion
 # 强派设 XINGLIAN_FORCE=1。
 #        xinglian_dispatch.py status <task_id>
 KEY = open("/home/hatch/workspace/tools/.xinglian-key").read().strip()
@@ -59,7 +59,7 @@ if sys.argv[1] == "dispatch":
     lvl_block = None
     if task_level == "L3":
         if target not in REVIEW:
-            lvl_block = "L3裁决只派参议（gemini-host-a；参议codex2已下线）"
+            lvl_block = "L3裁决只派副参议（gemini-host-a；参议codex2已下线）"
         elif perm != "readonly":
             lvl_block = "L3裁决只接 readonly"
         elif evidence_type != "review-conclusion":
@@ -76,6 +76,11 @@ if sys.argv[1] == "dispatch":
         instr += (f"\n\n【验收证据】evidence_type: {evidence_type}。done 回写必须带一行 "
                   "evidence_ref: <合并commit/PR号|落仓路径|评审结论|冒烟结果|来源链接>，"
                   "空=未完成，不认口头 done（waived 须写理由）。\n")
+    if perm in ("write", "merge") and "先建分支早推" not in instr:
+        instr += ("\n【先建分支早推】write/merge 单开工先建任务分支并推远端"
+                  "（空提交/骨架即可，分支名或 PR 标题带任务编号如 T-xxx），"
+                  "再施工跑门禁；产出锚点先上远端，盯守才查得到、超时不误改派。"
+                  "本地改动未推时心跳活动摘要兜底，但不替代早推。\n")
     instr += f"\n【任务分级】task_level: {task_level}（L0批量/L1日常/L2攻坚/L3裁决；L1失败两次自动升L2）\n"
     payload = {"from":"muse-ontology","title":title,"instruction":instr,
                "permission":perm,"target_agent":target,"evidence_type":evidence_type,
