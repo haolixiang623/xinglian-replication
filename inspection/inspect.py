@@ -19,8 +19,8 @@ SNAPSHOT = Path.home() / "workspace/xinglian-board/snapshot.json"
 STATE = HERE / "state.json"
 LOG = HERE / "audit-log.jsonl"
 LATEST = HERE / "latest.md"
-ROTATION = ["claude-code-host-a", "gemini-host-a", "codex-host-a"]  # 审查官→副参议(gemini-host-a)→首席工程师（巡查使 2026-12-24 移除；2026-12-25 对调后成员不变）
-TITLES = {"claude-code-host-a": "审查官", "gemini-host-a": "副参议", "codex-host-a": "首席工程师"}
+ROTATION = ["gemini-host-a", "agy2-host-a", "grok-build-host-a"]  # 审查官→副参议(gemini-host-a)→首席工程师（巡查使 2026-12-24 移除；2026-12-25 对调后成员不变）
+TITLES = {"gemini-host-a": "参议", "agy2-host-a": "首席工程师", "grok-build-host-a": "副总工程师"}
 EFFECTIVE = {}  # 现行执行层六位均 merge（巡查使 readonly 口径随 2026-12-24 移除作废）
 RANK = {"readonly": 0, "write": 1, "merge": 2}
 

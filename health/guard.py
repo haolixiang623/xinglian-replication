@@ -56,7 +56,7 @@ LEVEL_PREFER = {
     "L0": ["gemini4-host-b", "gemini3-host-b", "gemini2-host-b", "wb-host-a"],
     "L1": PREFER,
     "L2": ["agy-host-b", "agy2-host-a", "codex-host-a", "agy3-host-a", "codex-host-b"],
-    "L3": ["codex2-host-a", "gemini-host-a"],
+    "L3": ["gemini-host-a"],
 }
 LEVEL_RE = re.compile(r"task_level:\s*(L[0-3])\b")
 
