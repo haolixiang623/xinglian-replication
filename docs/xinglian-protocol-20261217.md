@@ -245,3 +245,9 @@ Muse（云电脑） ──SSH ProxyJump 经 2 号机──▶ 1 号机 agent 服
 - 不改驿站代码、不加硬门禁；自报只作审计线索，验证仍靠 diff 与 checks 全绿。
 - 先量 20 条：台账 `~/workspace/proactivity/decision-disclosure-ledger-20261221.md`，量三字段非空率与被 diff/门禁推翻的自报次数；非空率低或全是套话则撤。
 - 铸剑任务卡模板同步同一组字段（playbook/templates/task-card.md 交付说明要求）。
+
+## §18 验收证据两字段（2026-12-28 试点 20 单）
+
+- 派单带 `evidence_type`：code-merged / doc-landed / review-conclusion / deploy-smoke / research-source / waived:<理由>。`xinglian_dispatch.py dispatch <target> <perm> <title> <instruction_file> [evidence_type]`，缺省按 perm 推断并告警（软拦截），指令文件头 `evidence_type: xxx` 亦可。
+- 派活模板页脚自动附【验收证据】要求；done 回写必须带一行 `evidence_ref: <合并commit/PR号|落仓路径|评审结论|冒烟结果|来源链接>`，空=未完成，不认口头 done。
+- guard 对账新增 `unfinished_no_evidence`：带 evidence_type 的 done 无 evidence_ref 标未完成；waived 与试点前旧单不追溯。code-merged 另经远端合并核实（机制1）。
