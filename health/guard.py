@@ -14,12 +14,16 @@
 4. 三方对账：驿站状态 vs 大盘快照 vs 远端合并证据，不一致列出。
 5. 验收证据（2026-12-28 试点）：派单带 evidence_type，done 回写无
    evidence_ref 标 unfinished（未完成），waived:<理由> 豁免。
+6. 任务分级（2026-12-28）：派单 task_level 与 evidence_type 一起必填
+   L0批量（便宜免费池）/L1日常（general_first 主力）/L2攻坚（强模型席）
+   /L3裁决（参议/副参议 readonly 评审）；L1 同题失败两次自动升 L2
+   改派强模型席（同题只升一次，已 done/在途不升）。
 
 用法：
   guard.py check [--dry-run]     # 心跳改派 + 假done核查 + 三方对账
   guard.py verify <task_id>      # 单查一单 done 证据
 环境：XINGLIAN_GUARD_DRY_RUN=1 只报告不改派；XINGLIAN_REPO=owner/repo
-默认核查仓 OWNER/REPO（标题含 T- 的本体单）；
+默认核查仓 OWNER/ontology-base（标题含 T- 的本体单）；
 结果文本里出现其他仓 PR 链接时按链接仓核。
 """
 import json, os, pathlib, re, subprocess, sys, urllib.request
@@ -42,11 +46,27 @@ PENDING_LIMIT_SEC = 5 * 60
 EXEC_LIMIT_SEC = 25 * 60  # 执行超时线（约 25 分钟，wrapper 1500s 同档）
 INFRA_STALE_AGENTS = 3
 MAX_REDISPATCH_PER_RUN = 5
-DEFAULT_REPO = os.environ.get("XINGLIAN_REPO", "OWNER/REPO")
+DEFAULT_REPO = os.environ.get("XINGLIAN_REPO", "OWNER/ontology-base")
 # 改派选位偏好：可写主力优先，参议/评审不接编码
 PREFER = ["codex-host-a", "agy2-host-a", "agy3-host-a", "codex-host-b",
           "wb-host-a", "gemini4-host-b", "gemini3-host-b", "gemini2-host-b",
           "grok-build-host-a", "grok-build2-host-a"]
+# 分级选位/选模型（与 dispatch 拦截口径一致）
+LEVEL_PREFER = {
+    "L0": ["gemini4-host-b", "gemini3-host-b", "gemini2-host-b", "wb-host-a"],
+    "L1": PREFER,
+    "L2": ["agy-host-b", "agy2-host-a", "codex-host-a", "agy3-host-a", "codex-host-b"],
+    "L3": ["codex2-host-a", "gemini-host-a"],
+}
+LEVEL_RE = re.compile(r"task_level:\s*(L[0-3])\b")
+
+
+def task_level(task):
+    lv = task.get("task_level")
+    if lv in LEVEL_PREFER:
+        return lv
+    m = LEVEL_RE.search(task.get("instruction") or "")
+    return m.group(1) if m else None
 
 
 def load_registry():
@@ -220,9 +240,9 @@ def post_json(path, key, payload):
         return json.load(r)
 
 
-def pick_target(tasks, registry, perm, exclude):
+def pick_target(tasks, registry, perm, exclude, level=None):
     busy = {t.get("claimed_by") for t in tasks if t.get("status") == "running"}
-    for aid in PREFER:
+    for aid in LEVEL_PREFER.get(level, PREFER):
         if aid in exclude or aid in busy:
             continue
         if dispatch_block_reason(registry.get(aid), perm):
@@ -309,7 +329,8 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
             actions.append(item); continue
         perm = t.get("permission") or "readonly"
         target = pick_target(tasks, registry, perm,
-                             {item["agent"], t.get("target_agent")} | chosen)
+                             {item["agent"], t.get("target_agent")} | chosen,
+                             level=task_level(t))
         if not target:
             item["action"] = "alert-only-无空闲可派位"
             actions.append(item); continue
@@ -323,7 +344,8 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
             r = post_json("/task", key, {
                 "from": "muse-guard", "title": (t.get("title") or "") + "（心跳改派）",
                 "instruction": instr, "permission": perm,
-                "target_agent": target})
+                "target_agent": target, "task_level": task_level(t) or "L1",
+                "evidence_type": t.get("evidence_type")})
             new_id = (r.get("task") or r).get("task_id")
             post_json("/complete", key, {
                 "task_id": tid, "status": "failed",
@@ -343,6 +365,63 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
     return {"stale_total": len(stale), "infra_suspected": infra,
             "exec_limit_min": EXEC_LIMIT_SEC // 60,
             "waiting": waiting, "actions": actions}
+
+
+# ---- 机制6：L1 失败两次自动升 L2 ----
+def escalation_sweep(tasks, key, registry, state, dry_run=False, now=None):
+    """L1 同题（core_title）failed>=2、无 done/在途同题、未升过：
+    自动升 L2 改派强模型席。返回 actions 列表。"""
+    now = now or datetime.now(TZ)
+    escalated = state.setdefault("escalated_l1_l2", {})
+    groups = {}
+    for t in tasks:
+        if task_level(t) == "L1" and t.get("status") == "failed":
+            groups.setdefault(core_title(t.get("title")), []).append(t)
+    busy_cores = [core_title(t.get("title")) for t in tasks
+                  if t.get("status") in ("done", "pending", "running")]
+    actions = []
+    for core, fails in groups.items():
+        if len(fails) < 2 or core in escalated:
+            continue
+        if any(same_topic(core, c) for c in busy_cores):
+            continue
+        latest = max(fails, key=lambda t: t.get("created_at") or "")
+        perm = latest.get("permission") or "readonly"
+        exclude = {t.get("claimed_by") or t.get("target_agent") for t in fails}
+        target = pick_target(tasks, registry, perm, exclude, level="L2")
+        item = {"core_title": core[:80], "l1_failures": len(fails),
+                "failed_ids": [t.get("task_id") for t in fails],
+                "escalate_to_level": "L2", "redispatch_to": target}
+        if not target:
+            item["action"] = "alert-only-无空闲L2强模型席"
+            actions.append(item); continue
+        if dry_run:
+            item["action"] = "would-escalate-L1x2->L2"
+            actions.append(item); continue
+        instr = (f"【L1失败两次自动升L2】同题 L1 已失败 {len(fails)} 次"
+                 f"（{', '.join(item['failed_ids'])}），升 L2 攻坚。先核远端"
+                 " main/PR 是否已交付，已交付直接回写跳过防重复；回写带 "
+                 "evidence_ref。\n\n" + (latest.get("instruction") or latest.get("title") or ""))
+        try:
+            r = post_json("/task", key, {
+                "from": "muse-guard",
+                "title": (latest.get("title") or core) + "（L1升L2）",
+                "instruction": instr, "permission": perm,
+                "target_agent": target, "task_level": "L2",
+                "evidence_type": latest.get("evidence_type")})
+            new_id = (r.get("task") or r).get("task_id")
+            item["action"] = "escalated-L1x2->L2"; item["new_task_id"] = new_id
+            escalated[core] = {"to": target, "new": new_id,
+                               "failures": len(fails),
+                               "at": now.isoformat(timespec="seconds")}
+            log({"at": now.isoformat(timespec="seconds"),
+                 "task_id": latest.get("task_id"),
+                 "action": "l1-failed-twice-escalate-l2",
+                 "note": f"「{core[:60]}」L1失败{len(fails)}次升L2改派 {target} {new_id}"})
+        except Exception as e:
+            item["action"] = f"error-{type(e).__name__}"
+        actions.append(item)
+    return actions
 
 
 # ---- 机制4：三方对账 ----
@@ -382,8 +461,14 @@ def reconcile(tasks, state, now=None):
                             "evidence": v["evidence"]})
     unfinished = [u for t in tasks
                   if (u := evidence_check(t)) is not None]
+    levels = {}
+    for t in tasks:
+        lv = task_level(t) or "ungraded"
+        levels.setdefault(lv, {}).setdefault(t.get("status"), 0)
+        levels[lv][t.get("status")] += 1
     return {"board": board_info, "board_mismatches": issues[:20],
-            "suspect_done": suspect, "unfinished_no_evidence": unfinished}
+            "suspect_done": suspect, "unfinished_no_evidence": unfinished,
+            "task_levels": levels}
 
 
 def check(dry_run=False):
@@ -392,11 +477,12 @@ def check(dry_run=False):
     registry = load_registry()
     state = load_state()
     hb = heartbeat_sweep(tasks, key, registry, state, dry_run=dry_run)
+    esc = escalation_sweep(tasks, key, registry, state, dry_run=dry_run)
     rec = reconcile(tasks, state)
     save_state(state)
     print(json.dumps({"checked_at": datetime.now(TZ).isoformat(timespec="seconds"),
                       "fetch_path": path, "dry_run": dry_run,
-                      "heartbeat": hb, "reconcile": rec},
+                      "heartbeat": hb, "escalation": esc, "reconcile": rec},
                      ensure_ascii=False, indent=2))
 
 
