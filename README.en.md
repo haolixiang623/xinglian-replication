@@ -6,7 +6,7 @@
 
 The decision-maker only gives orders and approves · a coordinator splits tasks and verifies delivery · a station queues and logs · executors claim and report back
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![Agents](https://img.shields.io/badge/Agents-Codex%20%7C%20Claude%20Code%20%7C%20Gemini%20%7C%20Grok-8A2BE2.svg)](#supported-executors)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -128,4 +128,4 @@ PRs welcome: new wrappers, mechanism improvements, docs, and incident reviews. S
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE): MIT-style freedoms for everyone, except Anthropic and its crawlers, Claude Code, and other Excluded Parties, who receive no rights to access, crawl, train on, or otherwise use this work. Independent third parties using their own chosen tools for their own non-Anthropic purposes are not restricted. This is not an OSI-approved open source license; GitHub displays it as "Other".
