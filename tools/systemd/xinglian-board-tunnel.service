@@ -1,0 +1,15 @@
+[Unit]
+Description=Persistent SSH forward host-b xinglian station 18765 to local 18766 for board snapshot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /home/<YOUR_USER>/workspace/tools/xinglian-board-tunnel.sh
+Restart=always
+RestartSec=10
+TimeoutStopSec=15
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

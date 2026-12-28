@@ -1,0 +1,13 @@
+[Unit]
+Description=Xinglian codex-b official Codex engineer (host-b docker, shared Plus account, OWNER 2026-12-27)
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+ExecStart=/usr/bin/docker run --rm --memory=1536m --memory-swap=1536m --name xinglian-codex-b --network host -v /opt/xinglian/codex-b:/opt/xinglian/codex-b -v /opt/xinglian-agents/.xinglian-key:/opt/xinglian-agents/.xinglian-key:ro -e XINGLIAN_DIR=/opt/xinglian/codex-b -e CODEX_AGENT_ID=codex-b -e CODEX_AGENT_MODEL=gpt-6-luna -e HOME=/opt/xinglian/codex-b/home -e CODEX_HOME=/opt/xinglian/codex-b/home/.codex -e SSL_CERT_FILE=/opt/xinglian/codex-b/ca-bundle.pem -e HTTPS_PROXY=http://127.0.0.1:18081 -e https_proxy=http://127.0.0.1:18081 -e HTTP_PROXY=http://127.0.0.1:18081 -e http_proxy=http://127.0.0.1:18081 -e NO_PROXY=127.0.0.1,localhost xinglian-agent:latest python3 /opt/xinglian/codex-b/codex_host_b_agent.py
+ExecStop=/usr/bin/docker stop xinglian-codex-b
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

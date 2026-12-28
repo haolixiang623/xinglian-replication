@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星链星盘（脱敏参考实现）</title>
+<style>
+  body{margin:0;background:#05070f;color:#e8ecf6;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:8px;padding:10px 14px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#3ddc84}
+  header .sp{flex:1}
+  button{background:#141b30;color:#e8ecf6;border:1px solid #2a3556;border-radius:8px;padding:5px 12px;cursor:pointer}
+  #board{position:relative;height:62vh;min-height:380px;overflow:hidden}
+  .planet{position:absolute;transform:translate(-50%,-50%);text-align:center;width:110px}
+  .orb{margin:0 auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9fc2ff,#31559e 60%,#16264d)}
+  .ring{border:2px solid #3ddc84;border-radius:50%;padding:3px;display:inline-block}
+  .busy .ring{border-color:#2ee6e6;box-shadow:0 0 14px #2ee6e6aa}
+  .lost{opacity:.45}.lost .ring{border-color:#e8a33d;border-style:dashed}
+  .lbl{font-size:12px;line-height:1.35;margin-top:4px}
+  .lbl small{color:#93a0bd}
+  svg.lines{position:absolute;inset:0;width:100%;height:100%}
+  #tasks{padding:6px 14px 24px;font-size:13px}
+  #tasks li{margin:3px 0;color:#c6cee2}
+  .err{color:#e8a33d}
+</style>
+</head>
+<body>
+<header><span class="dot"></span><strong>星链在线</strong><span id="meta"></span><span class="sp"></span>
+<button id="refresh">刷新</button></header>
+<div id="board"></div>
+<ul id="tasks"></ul>
+<script>
+// 脱敏参考实现：读同目录 snapshot.json（数据契约见 README.md）。
+// 无真实 snapshot.json 时回退 snapshot.example.json 演示。
+const $=s=>document.querySelector(s);
+async function load(){
+  for(const f of ["snapshot.json","snapshot.example.json"]){
+    try{const r=await fetch(f,{cache:"no-store"});if(r.ok)return await r.json();}catch(e){}
+  }
+  throw new Error("no snapshot");
+}
+function render(d){
+  $("#meta").textContent="快照 "+(d.fetched_at||"")+" · "+(d.fetch_ms??"")+"ms";
+  const board=$("#board"),W=board.clientWidth,H=board.clientHeight;
+  const agents=d.agents||[];
+  const pos=new Map();
+  const nodes=[{id:"__owner",role_title:"决策者",name:"",size:64,x:.5,y:.10,state:"idle"},
+               {id:"__coord",role_title:(d.coordinator&&d.coordinator.role_title)||"总协调",name:"Muse",size:46,x:.5,y:.30,state:"idle"}];
+  agents.forEach((a,i)=>{
+    const col=agents.length>1?i/(agents.length-1):.5;
+    nodes.push({id:a.id,role_title:a.role_title||a.id,name:a.name||"",model:a.model_display||"",
+      size:34,x:.08+.84*col,y:i%2?.78:.58,state:a.agent_state||"idle",station:a.station_name||""});
+  });
+  nodes.forEach(n=>pos.set(n.id,[n.x*W,n.y*H]));
+  let lines="";
+  const link=(a,b)=>{const p=pos.get(a),q=pos.get(b);if(p&&q)lines+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#33477a" stroke-dasharray="4 4"/>`;};
+  link("__owner","__coord");agents.forEach(a=>link("__coord",a.id));
+  board.innerHTML=`<svg class="lines">${lines}</svg>`+nodes.map(n=>`
+    <div class="planet ${n.state}" style="left:${n.x*100}%;top:${n.y*100}%">
+      <span class="ring"><span class="orb" style="display:block;width:${n.size}px;height:${n.size}px"></span></span>
+      <div class="lbl">${n.role_title}<br><small>${n.name}${n.model?" · "+n.model:""}${n.station?"<br>"+n.station:""}</small></div>
+    </div>`).join("");
+  $("#tasks").innerHTML=(d.tasks||[]).slice(-20).reverse().map(t=>
+    `<li>[${t.status}] ${t.title||t.task_id} <small>${t.claimed_by||t.target_agent||""}</small></li>`).join("");
+}
+async function refresh(){
+  try{render(await load());}
+  catch(e){$("#meta").innerHTML='<span class="err">刷新失败 · 无可用快照</span>';}
+}
+$("#refresh").onclick=refresh;
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[Unit]
+Description=Xinglian agy engineer agy-b (Antigravity CLI, docker, 攻坚工程师 complex-task dev, OWNER 2026-12-26)
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/opt/xinglian/xinglian.env
+ExecStart=/usr/bin/docker run --rm --name xinglian-agy-b --network host -v /opt/xinglian/agy-b:/agy -e HOME=/agy/home -e SSL_CERT_FILE=/agy/ca-bundle.pem -e XINGLIAN_DIR=/agy -e GEMINI_AGENT_ID=agy-b -e XINGLIAN_KEY -e HTTPS_PROXY=http://127.0.0.1:18081 -e https_proxy=http://127.0.0.1:18081 -e HTTP_PROXY=http://127.0.0.1:18081 -e http_proxy=http://127.0.0.1:18081 -e NO_PROXY=127.0.0.1,localhost python:3.11-slim python3 /agy/agy_agent.py
+ExecStop=/usr/bin/docker stop xinglian-agy-b
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
