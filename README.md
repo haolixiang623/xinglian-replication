@@ -11,6 +11,8 @@
 [![Agents](https://img.shields.io/badge/Agents-Codex%20%7C%20Claude%20Code%20%7C%20Gemini%20%7C%20Grok-8A2BE2.svg)](#支持的执行官)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
+**简体中文** · [English](README.en.md)
+
 ![星链星盘大盘](assets/board-preview.png)
 
 *星盘大盘示意：每颗星球是一位执行官，发光=忙碌，健康点=通道成功率，卫星=额度来源。*
