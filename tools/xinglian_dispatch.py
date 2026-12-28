@@ -70,6 +70,8 @@ if sys.argv[1] == "dispatch":
         lvl_block = "L0批量禁占评审席，走便宜免费池"
     elif task_level == "L2" and target in CHEAP:
         lvl_block = "L2攻坚禁便宜池（flash-lite/wb），派强模型席 agy/codex"
+    if agent.get("degraded") and (task_level in ("L2","L3") or perm == "merge"):
+        lvl_block = "degraded by latency mechanism: no key tasks (L2/L3/merge)"
     if lvl_block and not os.environ.get("XINGLIAN_FORCE"):
         sys.exit(f"ERROR: 分级拦截 {task_level}->{target}: {lvl_block}。确需强派设 XINGLIAN_FORCE=1")
     if "evidence_ref" not in instr:
