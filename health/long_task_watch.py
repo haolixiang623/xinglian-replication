@@ -92,7 +92,21 @@ def check():
                       dry_run=bool(os.environ.get("XINGLIAN_STALE_DRY_RUN")))
     except Exception as e:
         stale = {"error": type(e).__name__}
+    # 假在跑/假done防护（2026-12-28 复盘）：心跳5分钟自动改派+三方对账
+    try:
+        from guard import heartbeat_sweep, reconcile, load_registry, \
+            load_state as guard_load, save_state as guard_save
+        gstate = guard_load()
+        guard_out = {
+            "heartbeat": heartbeat_sweep(
+                tasks, key, load_registry(), gstate,
+                dry_run=bool(os.environ.get("XINGLIAN_GUARD_DRY_RUN"))),
+            "reconcile": reconcile(tasks, gstate)}
+        guard_save(gstate)
+    except Exception as e:
+        guard_out = {"error": type(e).__name__}
     print(json.dumps({"checked_at": state["last_run_at"], "fetch_path": path,
+                      "guard": guard_out,
                       "stale_pending": stale,
                       "limit_min": LIMIT_SEC // 60,
                       "new_alerts": new_alerts, "active_over_limit": active,
