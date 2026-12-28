@@ -4,9 +4,11 @@
 四机制：
 1. 验收认远端：write/merge 的 done 回写须带 PR 号或 commit，且经
    GitHub 核实已合并进 main；无证据/未合并标 suspect（存疑），不算完成。
-2. 心跳超 5 分钟自动改派：running 心跳 >5 分钟无更新、或 pending
-   >5 分钟未认领，自动改派空闲可派位并标原单 failed 防重复；
-   同轮 >=3 位心跳同时停判基础设施故障，只报警不批量改派。
+2. 盯守口径（2026-12-28 Theo 定）：执行超时约 25 分钟；心跳活且
+   远端有产出（PR/分支）等跑完不改派；心跳停 >5 分钟、或超时仍
+   无远端产出、或 pending >5 分钟未认领，自动改派空闲可派位并标
+   原单 failed 防重复；同轮 >=3 位心跳同时停判基础设施故障，
+   只报警不批量改派。远端核查失败（gh 不可用）不凭无产出改派。
 3. 停用/只读通道派活拦截：注册表 dispatchable/can_merge/channel_status
    在 dispatch 工具与改派选位时校验（见 xinglian_dispatch.py）。
 4. 三方对账：驿站状态 vs 大盘快照 vs 远端合并证据，不一致列出。
@@ -37,6 +39,7 @@ LOG = BASE / "interventions.jsonl"
 TZ = ZoneInfo("Asia/Shanghai")
 HB_LIMIT_SEC = 5 * 60
 PENDING_LIMIT_SEC = 5 * 60
+EXEC_LIMIT_SEC = 25 * 60  # 执行超时线（约 25 分钟，wrapper 1500s 同档）
 INFRA_STALE_AGENTS = 3
 MAX_REDISPATCH_PER_RUN = 5
 DEFAULT_REPO = os.environ.get("XINGLIAN_REPO", "OWNER/REPO")
@@ -167,7 +170,47 @@ def evidence_check(task):
             "evidence_type": etype, "verdict": "unfinished-无evidence_ref"}
 
 
-# ---- 机制2：心跳超限自动改派 ----
+# ---- 机制2：心跳/超时/无产出自动改派 ----
+REPO_HINTS = [("ai-sdlc-playbook", "OWNER/ai-sdlc-playbook"),
+              ("xinglian-replication", "OWNER/xinglian-replication"),
+              ("prompt-library", "OWNER/prompt-library"),
+              ("meeting-hint", "OWNER/meeting-hint"),
+              ("ontology", DEFAULT_REPO)]
+
+
+def remote_output(task, cache):
+    """远端产出核查：PR/分支名或标题含任务编号（如 T-229）。
+    返回 (True/False/None, evidence)；None=核查不可用，不凭此改派。
+    readonly 单不要求远端产出，返回 (True, 'readonly豁免')。"""
+    if task.get("permission") not in ("write", "merge"):
+        return True, "readonly不要求远端产出"
+    text = (task.get("title") or "") + "\n" + (task.get("instruction") or "")
+    tids = list(dict.fromkeys(re.findall(r"T-\d+", text)))
+    if re.search(r"github\.com/[\w.-]+/[\w.-]+/pull/\d+",
+                 (task.get("progress") or "") + (task.get("result") or "")):
+        return True, "progress含PR链接"
+    if not tids:
+        return None, "无任务编号可核远端"
+    repo = next((r for k, r in REPO_HINTS if k in text), DEFAULT_REPO)
+    if repo not in cache:
+        prs = gh_json([f"repos/{repo}/pulls?state=all&per_page=50",
+                       "--jq", "[.[]|{n:.number,t:.title,h:.head.ref}]"])
+        brs = gh_json([f"repos/{repo}/branches?per_page=100",
+                       "--jq", "[.[].name]"])
+        cache[repo] = (prs, brs)
+    prs, brs = cache[repo]
+    if prs is None and brs is None:
+        return None, f"gh核查{repo}不可用"
+    for tid in tids:
+        for p in prs or []:
+            if tid in (p.get("t") or "") or tid in (p.get("h") or ""):
+                return True, f"{repo}#{p.get('n')} {p.get('h')}"
+        for b in brs or []:
+            if tid in b:
+                return True, f"{repo}分支{b}"
+    return False, f"{repo}无{'/'.join(tids)}的PR/分支"
+
+
 def post_json(path, key, payload):
     body = json.dumps(payload, ensure_ascii=False).encode()
     req = urllib.request.Request(
@@ -197,13 +240,36 @@ def pick_target(tasks, registry, perm, exclude):
 
 def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
     now = now or datetime.now(TZ)
-    stale, infra_agents = [], set()
+    stale, infra_agents, waiting = [], set(), []
+    remote_cache = {}
     for t in tasks:
         if t.get("status") == "running":
             hb = parse_ts(t.get("heartbeat_at")) or parse_ts(t.get("claimed_at"))
-            if hb and (now - hb.astimezone(TZ)).total_seconds() > HB_LIMIT_SEC:
-                stale.append((t, "running心跳超5分钟"))
+            hb_age = (now - hb.astimezone(TZ)).total_seconds() if hb else None
+            claimed = parse_ts(t.get("claimed_at")) or parse_ts(t.get("created_at"))
+            elapsed = (now - claimed.astimezone(TZ)).total_seconds() if claimed else 0
+            if hb_age is not None and hb_age > HB_LIMIT_SEC:
+                stale.append((t, "running心跳停超5分钟"))
                 infra_agents.add(t.get("claimed_by") or t.get("target_agent"))
+            elif elapsed > EXEC_LIMIT_SEC:
+                # 超时约25分钟：心跳活+远端有产出等跑完；无产出改派
+                has_out, ev = remote_output(t, remote_cache)
+                if has_out:
+                    waiting.append({"task_id": t.get("task_id"),
+                                    "title": (t.get("title") or "")[:80],
+                                    "agent": t.get("claimed_by") or t.get("target_agent"),
+                                    "elapsed_min": round(elapsed / 60),
+                                    "action": "wait-心跳活且远端有产出等跑完",
+                                    "evidence": ev})
+                elif has_out is False:
+                    stale.append((t, f"执行超25分钟且无远端产出（{ev}）"))
+                else:
+                    waiting.append({"task_id": t.get("task_id"),
+                                    "title": (t.get("title") or "")[:80],
+                                    "agent": t.get("claimed_by") or t.get("target_agent"),
+                                    "elapsed_min": round(elapsed / 60),
+                                    "action": "wait-远端核查不可用不凭无产出改派",
+                                    "evidence": ev})
         elif t.get("status") == "pending":
             created = parse_ts(t.get("created_at"))
             age = (now - created.astimezone(TZ)).total_seconds() if created else 0
@@ -216,7 +282,14 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
     chosen = set()
     done_cores = [core_title(t.get("title")) for t in tasks
                   if t.get("status") == "done"]
-    for t, why in stale[:MAX_REDISPATCH_PER_RUN]:
+    redispatched_n = 0
+    for t, why in stale:
+        if redispatched_n >= MAX_REDISPATCH_PER_RUN:
+            actions.append({"task_id": t.get("task_id"),
+                            "title": (t.get("title") or "")[:80],
+                            "agent": t.get("claimed_by") or t.get("target_agent"),
+                            "why": why, "action": "defer-本轮改派上限下轮再处置"})
+            continue
         tid = t.get("task_id")
         item = {"task_id": tid, "title": (t.get("title") or "")[:80],
                 "agent": t.get("claimed_by") or t.get("target_agent"),
@@ -242,7 +315,7 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
             actions.append(item); continue
         item["redispatch_to"] = target; chosen.add(target)
         if dry_run:
-            item["action"] = "would-redispatch"
+            item["action"] = "would-redispatch"; redispatched_n += 1
             actions.append(item); continue
         instr = (f"【自动改派】原单 {tid} {why}，先核远端 main/PR 是否已交付，"
                  f"已交付直接回写跳过防重复。\n\n" + (t.get("instruction") or t.get("title") or ""))
@@ -254,9 +327,11 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
             new_id = (r.get("task") or r).get("task_id")
             post_json("/complete", key, {
                 "task_id": tid, "status": "failed",
-                "result": f"心跳超限自动改派 {target} 新单 {new_id}，原单作废防重复。\n"
-                          "decisions: guard 心跳5分钟规则\nassumptions: 心跳停=通道卡死\nskipped: 无"})
+                "result": f"盯守自动改派 {target} 新单 {new_id}，原单作废防重复。\n"
+                          "decisions: guard盯守口径(超时25分钟/心跳停或无产出5分钟改派)\n"
+                          "assumptions: 心跳停或超时无远端产出=卡死\nskipped: 无"})
             item["action"] = "redispatched"; item["new_task_id"] = new_id
+            redispatched_n += 1
             state["redispatched"][tid] = {"to": target, "new": new_id,
                                           "at": now.isoformat(timespec="seconds")}
             log({"at": now.isoformat(timespec="seconds"), "task_id": tid,
@@ -266,7 +341,8 @@ def heartbeat_sweep(tasks, key, registry, state, dry_run=False, now=None):
             item["action"] = f"error-{type(e).__name__}"
         actions.append(item)
     return {"stale_total": len(stale), "infra_suspected": infra,
-            "actions": actions}
+            "exec_limit_min": EXEC_LIMIT_SEC // 60,
+            "waiting": waiting, "actions": actions}
 
 
 # ---- 机制4：三方对账 ----
