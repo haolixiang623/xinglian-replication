@@ -5,7 +5,7 @@
       "agent_id": "<AGENT_MACHINE_ID>",
       "claim_mode": "poll_queue",
       "dispatch_tier": "general_first",
-      "display_name": "<CLIENT_DISPLAY_NAME>",
+      "display_name": "<SHORT_ROLE>·L1·<MACHINE_LABEL>",
       "duty": "<DUTY_ONE_LINE>",
       "effective_permission": "merge",
       "layer": 4,
@@ -31,7 +31,11 @@
       ],
       "dispatchable": true,
       "can_merge": true,
-      "channel_status": "ok"
+      "channel_status": "ok",
+      "short_role": "<SHORT_ROLE>",
+      "task_level": "L1",
+      "level_badge_color": "blue",
+      "machine_label": "<MACHINE_LABEL>"
     }
   ],
   "coordinator": {
@@ -51,5 +55,6 @@
   "role_changes": [],
   "guard_rules": {
     "note": "dispatchable=false禁派；can_merge=false只接readonly；验收认远端合并；心跳>5min自动改派（health/guard.py）"
-  }
+  },
+  "display_name_rule": "职位·等级·机器；等级徽章 L3金(gold)/L2青(cyan)/L1蓝(blue)/L0灰(gray)；机器id不变，display_name仅展示"
 }
