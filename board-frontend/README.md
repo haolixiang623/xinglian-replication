@@ -32,7 +32,7 @@
 | `tasks` | array | 最近任务（默认 200 条，summary 裁剪，不含 instruction/context/结果全文） |
 | `inspection` | object | 最近一次监察筛查摘要 |
 
-`agents[]` 关键字段：`id`、`name`、`role_title`、`station`/`station_name`/`station_hue`、
+`agents[]` 关键字段：`id`、`name`/`display_name`（职位·等级·机器）、`short_role`、`task_level`、`level_badge_color`（L3金gold/L2青cyan/L1蓝blue/L0灰gray）、`machine_label`、`role_title`、`station`/`station_name`/`station_hue`、
 `model_display`、`duty`、`dispatch_tier`、`agent_state`（`busy`/`idle`/`lost`）、
 `running_count`、`tasks_today`、`failed_today`、`last_activity_at`、`last_heartbeat_at`。
 
