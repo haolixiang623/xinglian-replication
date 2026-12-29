@@ -553,7 +553,7 @@ def main():
         # 不退出：等 exe 重新发现，任务留 pending 不成孤儿
         log("WARN agy executable not found at startup; polling continues, tasks stay pending")
     log(f"gemini(agy) wrapper start agent={AGENT_ID} poll={POLL_SEC}s exe={exe} "
-        f"max_permission=merge")
+        f"model={MODEL or 'account-default'} max_permission=merge")
     log(f"transport=http api={API_URL} key_source={'env' if os.environ.get('XINGLIAN_KEY') else KEY_FILE}")
     while True:
         try:
