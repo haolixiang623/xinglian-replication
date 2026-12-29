@@ -1,1 +1,38 @@
-{"_comment":"大盘 agents 注册数据模板（脱敏占位）。fetch_snapshot.py 读此文件生成快照；新执行官加一条即自动入星盘，前端无需改。hostname/model 填实测值。","agents":[{"dispatch_tier":"general_first","duty":"<DUTY_ONE_LINE>","effective_permission":"merge","hostname":"<HOSTNAME>","id":"<AGENT_MACHINE_ID>","identity_note":"<HOW_VERIFIED, e.g. ping 真认领回写日期>","layer":4,"layer_name":"四层·执行","max_permission":"merge","model":"<MODEL_ID>","model_display":"<MODEL_DISPLAY>","name":"<CLIENT_DISPLAY_NAME>","node":"<NODE_ID>","poll_interval_sec":30,"poll_schedule":"全天每 30 秒","poll_verified":false,"role_title":"<ROLE_TITLE>","self_report_task_id":null,"station":"<STATION_ID>","station_hue":"blue","station_name":"<STATION_DISPLAY_NAME>","subtitle":"<ONE_LINE_SUBTITLE>","tools":["shell","files"]}]}
+{
+  "_comment": "大盘 agents 注册数据模板（脱敏占位）。fetch_snapshot.py 读此文件生成快照；新执行官加一条即自动入星盘，前端无需改。hostname/model 填实测值。 显示名口径：职位·等级·机器，等级徽章L3金/L2青/L1蓝/L0灰，id不变。",
+  "agents": [
+    {
+      "dispatch_tier": "general_first",
+      "duty": "<DUTY_ONE_LINE>",
+      "effective_permission": "merge",
+      "hostname": "<HOSTNAME>",
+      "id": "<AGENT_MACHINE_ID>",
+      "identity_note": "<HOW_VERIFIED, e.g. ping 真认领回写日期>",
+      "layer": 4,
+      "layer_name": "四层·执行",
+      "max_permission": "merge",
+      "model": "<MODEL_ID>",
+      "model_display": "<MODEL_DISPLAY>",
+      "name": "<SHORT_ROLE>·L1·<MACHINE_LABEL>",
+      "node": "<NODE_ID>",
+      "poll_interval_sec": 30,
+      "poll_schedule": "全天每 30 秒",
+      "poll_verified": false,
+      "role_title": "<ROLE_TITLE>",
+      "self_report_task_id": null,
+      "station": "<STATION_ID>",
+      "station_hue": "blue",
+      "station_name": "<STATION_DISPLAY_NAME>",
+      "subtitle": "<ONE_LINE_SUBTITLE>",
+      "tools": [
+        "shell",
+        "files"
+      ],
+      "short_role": "<SHORT_ROLE>",
+      "task_level": "L1",
+      "level_badge_color": "blue",
+      "machine_label": "<MACHINE_LABEL>",
+      "display_name": "<SHORT_ROLE>·L1·<MACHINE_LABEL>"
+    }
+  ]
+}
