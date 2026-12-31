@@ -108,6 +108,17 @@ def release(args: argparse.Namespace) -> int:
 
 def launch(args: argparse.Namespace) -> int:
     directory = evidence_dir(args.evidence_dir)
+    lease_path = directory / LEASE_NAME
+    events_path = directory / EVENTS_NAME
+    try:
+        lease = read_json(lease_path)
+        expiry = datetime.fromisoformat(lease["expires_at"].replace("Z", "+00:00"))
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        append_jsonl(events_path, {"event": "launch_denied", "at": stamp(), "reason": "missing_or_invalid_lease", "holder": args.holder, "task_id": args.task_id})
+        raise SystemExit("launch requires a valid acquired lease") from exc
+    if lease.get("holder") != args.holder or lease.get("task_id") != args.task_id or expiry <= now():
+        append_jsonl(events_path, {"event": "launch_denied", "at": stamp(), "reason": "lease_mismatch_or_expired", "lease": lease, "holder": args.holder, "task_id": args.task_id})
+        raise SystemExit("launch holder/task does not own a live lease")
     spec_path = Path(args.spec_file).expanduser().resolve()
     with spec_path.open(encoding="utf-8") as stream:
         specs = json.load(stream)
@@ -151,6 +162,8 @@ def parser() -> argparse.ArgumentParser:
     launch_parser = sub.add_parser("launch", help="launch two or more local clients concurrently")
     launch_parser.add_argument("--evidence-dir", required=True)
     launch_parser.add_argument("--spec-file", required=True)
+    launch_parser.add_argument("--holder", required=True)
+    launch_parser.add_argument("--task-id", required=True)
     launch_parser.set_defaults(func=launch)
     return root
 
